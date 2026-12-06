@@ -2,7 +2,7 @@
 // お昼：屋台でおでんを煮て出す → 人助けイベント → 宇宙人襲来 → 生身のおじさんがベルトスクロールで戦う
 'use strict';
 
-const VERSION = 'proto-5.0';
+const VERSION = 'proto-6.0';
 let W = 400; const H = 216;
 
 // ---------- パレット ----------
@@ -286,6 +286,11 @@ function buildSprites() {
   SPR.mat_core = makeSprite(12, 12, (px, disc, oval) => { oval(6, 7, 5, 4, 'z'); oval(5, 6, 2, 2, 'w'); px(3, 10, 'p', 6, 1); });
   SPR.mat_goo = makeSprite(12, 12, (px, disc, oval) => { oval(6, 8, 5, 3, 'l'); px(5, 2, 'l', 2, 4); px(6, 1, 'G', 1, 2); px(4, 7, 'G', 2, 1); });
   SPR.mat_antenna = makeSprite(12, 12, (px, disc) => { px(5, 4, 'L', 2, 8); disc(6, 3, 2, 'G'); px(5, 2, 'w', 1, 1); });
+  SPR.ufo = makeSprite(30, 15, (px) => {
+    px(10, 0, 'c', 10, 6); px(9, 2, 'c', 12, 4); px(12, 1, 'w', 3, 2);
+    px(2, 6, 'E', 26, 2); px(0, 8, 'E', 30, 3); px(4, 11, 'e', 22, 2); px(9, 13, 'd', 12, 2);
+    for (let i = 0; i < 6; i++) px(2 + i * 5, 9, i % 2 ? 'y' : 'r', 3, 1);
+  });
   SPR.ufoBig = makeSprite(84, 42, (px) => {
     px(28, 0, 'c', 28, 15); px(24, 4, 'c', 36, 11); px(32, 3, 'w', 8, 3);
     px(6, 15, 'E', 72, 3); px(0, 18, 'E', 84, 8); px(8, 26, 'e', 68, 6); px(18, 32, 'd', 48, 5); px(30, 37, 'd', 24, 3);
@@ -462,9 +467,9 @@ const PROP_PHRASES = {
 const BLUEPRINTS = [
   { id: 'tire', name: 'タイヤ', need: ['硬い', '跳ねる'], desc: '屋台が走れるようになる（屋台に乗って戦える）' },
   { id: 'engine', name: 'エンジン', need: ['熱い', '光る'], desc: '速く走れる。ジャンプがダッシュ体当たりに' },
-  { id: 'armor', name: '装甲', need: ['硬い', '長い'], desc: '体力が増え、ダメージを防ぐことがある' },
+  { id: 'wing', name: 'プロペラ', need: ['跳ねる', '光る'], desc: '空を飛べる。宇宙まで行けるようになる' },
   { id: 'missile', name: 'おでんミサイル', need: ['長い', '熱い'], desc: '3連撃の最後が追尾ミサイルに' },
-  { id: 'wing', name: 'プロペラ', need: ['跳ねる', '光る'], desc: 'ジャンプで長く浮いていられる' },
+  { id: 'armor', name: '装甲', need: ['硬い', '長い'], desc: '体力が増え、ダメージを防ぐことがある' },
 ];
 const FAIL_ITEMS = ['ふにゃふにゃのはんぺん砲', 'ぬるい湯たんぽ', '伸びきったゴム', 'ただの重り', '謎のオブジェ', 'おでんくさい鉄くず'];
 
@@ -486,7 +491,7 @@ function newRun(Tmin) {
   return {
     T, start: now(), skew: 0, shopEnd, helpAt: Math.min(shopEnd * 0.4, 12000), /* デバッグ用：人助けは早めに */ kaijuAt, kaijuStarted: false, kaijuDead: false,
     props, liar, known: {}, mats: {}, built: [], fails: 0, dmgBonus: 0, rumors: [],
-    money: 0, helped: [], assistUsed: false, stages: 0, expectedStages,
+    money: 0, lv: 1, exp: 0, stock: [], partOffer: null, helped: [], assistUsed: false, stages: 0, expectedStages,
   };
 }
 function isBuilt(id) { return run.built.includes(id); }
@@ -607,6 +612,7 @@ function tapPot(x, y) {
   const i = Math.floor((x - POT.x) / (POT.w / POT.slots));
   const it = s.slots[i];
   if (!it) return;
+  if (stageOf(it.done) === 2) { s.slots[i] = null; SE.plop(); say(null, '煮崩れたのを捨てた', 'w'); return; }
   const c = s.seats.find((c) => c && c.state === 'sit' && c.order && c.order.some((o) => !o.got && o.type === it.type));
   if (!c) { const any = s.seats.find((c) => c && c.state === 'sit' && c.order); if (any) { say(any, INGR_NAME[it.type] + 'は頼んでないよ', 'w'); any.mood = 30; SE.wrong(); } return; }
   const o = c.order.find((o) => !o.got && o.type === it.type);
@@ -801,10 +807,11 @@ function enterBase() {
   setPhase('base'); closePanels(); resetInputs();
   shop.ojiPose = 'idle'; shop.seats = []; shop.event = null;
   // 避難していた常連から噂を聞く
+  rollMerchant();
   if (run.stages > 0) { const src = pick(['salary', 'obachan', 'student']); const r = makeRumor(src); showToast('噂：' + SOURCE_NAME[src] + '「' + r.line + '」', 3400); }
   openBaseMenu();
 }
-function closePanels() { for (const id of ['basePanel', 'synthPanel', 'rumorPanel']) $(id).classList.remove('show'); }
+function closePanels() { for (const id of ['basePanel', 'synthPanel', 'rumorPanel', 'merchantPanel']) $(id).classList.remove('show'); }
 function bpHtml(bp) {
   if (!bp) return '<div class="bp">屋台は最強の要塞になった！</div>';
   return '<div class="bp">次の設計図：<b>' + bp.name + '</b><br>必要な性質：<b>' + bp.need.join('</b> ＋ <b>') + '</b><br><small>' + bp.desc + '</small></div>';
@@ -812,7 +819,7 @@ function bpHtml(bp) {
 function openBaseMenu() {
   closePanels(); $('basePanel').classList.add('show');
   const lv = run.built.length;
-  $('baseInfo').innerHTML = '屋台の進化：' + (lv ? run.built.map((id) => BLUEPRINTS.find((b) => b.id === id).name).join('・') : 'まだただの屋台') + '<br>所持金 ¥' + run.money + '　体力は全回復した';
+  $('baseInfo').innerHTML = '屋台の進化：' + (lv ? run.built.map((id) => BLUEPRINTS.find((b) => b.id === id).name).join('・') : 'まだただの屋台') + '<br>所持金 ¥' + run.money + '　Lv' + run.lv + '（次まで経験値 ' + (needExp(run.lv) - run.exp) + '）　体力は全回復した';
   $('baseBp').innerHTML = bpHtml(nextBlueprint()) + (debugAnswers && nextBlueprint() ? '<div class="bp" style="border-color:#3cbcfc">【答え】' + nextBlueprint().need.map((p) => p + '＝' + Object.keys(MATS).filter((k) => run.props[k] === p).map((k) => MATS[k].name).join('・')).join('　') + '</div>' : '');
   const mats = Object.keys(run.mats).filter((k) => run.mats[k] > 0).map((k) => MATS[k].name + '×' + run.mats[k]);
   $('baseMats').textContent = '素材：' + (mats.length ? mats.join('、') : 'なし（宇宙人を倒すと手に入る）');
@@ -883,7 +890,7 @@ const diff = () => 1 + frac() * 1.3;
 function playerStats() {
   const cart = isBuilt('tire');
   return {
-    cart, maxHp: (cart ? 8 : 6) + (isBuilt('armor') ? 4 : 0),
+    cart, maxHp: (cart ? 8 : 6) + (isBuilt('armor') ? 4 : 0) + (run.lv - 1),
     speed: (cart ? 1.7 : 1.9) * (isBuilt('engine') ? 1.4 : 1), armor: isBuilt('armor'),
     dash: isBuilt('engine'), hover: isBuilt('wing'), missile: isBuilt('missile'),
   };
@@ -893,8 +900,9 @@ function newPlayer() {
   return { x: 140, y: 182, z: 0, vz: 0, face: 1, hp: ps.maxHp, maxHp: ps.maxHp, inv: 0, atkT: 0, step: 0, window: 0, buffered: false, pose: 'stand', walkT: 0, hurtT: 0, dashT: 0, ps };
 }
 function startStage(kaiju) {
+  if (!kaiju && isBuilt('wing')) { startSpace(); return; }
   setPhase('street'); closePanels(); resetInputs();
-  const zones = kaiju ? [{ x: 0, waves: [] }] : [{ x: 0, waves: [waveFor(0)] }, { x: 520, waves: [waveFor(1), waveFor(2)] }];
+  const zones = kaiju ? [{ x: 0, waves: [] }] : [{ x: 0, waves: [waveFor(0)] }, { x: 520, waves: [waveFor(1), ['boss', 'g']] }];
   st = { p: newPlayer(), enemies: [], shots: [], drops: [], camX: 0, zones, zone: 0, wave: -1, locked: true, camLock: 0, spawnQ: [], combo: 0, comboT: 0, goT: 0, cleared: false, finText: 0, kaiju: null, helpers: [], hazards: [] };
   $('btnAttack').textContent = (isBuilt('tire') && isBuilt('wing')) ? '撃つ' : '投げる';
   if (kaiju) startKaiju();
@@ -930,11 +938,14 @@ function spawnEnemy(type) {
   const fromLeft = Math.random() < 0.3 && st.zone > 0;
   const x = fromLeft ? st.camX - 30 : st.camX + W + 30;
   const y = LANE_TOP + 8 + Math.random() * (LANE_BOT - LANE_TOP - 16);
-  const hp = Math.round(4 * diff());
-  st.enemies.push({ type, big: false, x, y, z: 0, vx: 0, hp, maxHp: hp, state: 'walk', t: 0, cd: 40, face: -1, armor: 0, flash: 0 });
+  const big = type === 'boss';
+  const hp = Math.round((big ? 26 : 4) * diff());
+  st.enemies.push({ type, big, x, y, z: 0, vx: 0, hp, maxHp: hp, state: 'walk', t: 0, cd: 40, face: -1, armor: 0, flash: 0 });
+  if (big) showToast('中ボス：宇宙人の親玉だ！', 1400);
 }
 
 function streetUpdate() {
+  if (st.space) { spaceUpdate(); return; }
   const p = st.p, ps = p.ps;
   for (const s of st.spawnQ) if (--s.at === 0) spawnEnemy(s.t);
   st.spawnQ = st.spawnQ.filter((s) => s.at > 0);
@@ -1008,7 +1019,7 @@ function doAttack(step) {
   const mz = fly ? 40 : ps.cart ? 44 : 30, ox = fly ? 72 : ps.cart ? 40 : 14;
   if (fly) { p.muzzle = 8; SE.fire(); }
   const base = { x: p.x + f * ox, y: p.y, z: p.z + mz, face: f, ox };
-  const bonus = run.dmgBonus;
+  const bonus = run.dmgBonus + lvBonus();
   if (step === 1) {
     p.atkT = 12; SE.throw1();
     st.shots.push({ ...base, kind: 'chikuwa', vx: f * 6.5, dmg: 1 + bonus, life: 50, hit: new Set(), lane: ps.cart ? 12 : 9 });
@@ -1059,7 +1070,13 @@ function hitEnemy(e, s) {
   big ? SE.bigHit() : SE.hit();
   for (let i = 0; i < (big ? 14 : 6); i++) particles.push({ x: e.x, y: e.y - 30, vx: rand(-2, 2), vy: rand(-2.7, 0.3), life: 18, col: big ? 'y' : 'w', world: true });
   if (e.isKaiju) { if (e.hp <= 0) kaijuDefeated(); return; }
-  if (e.hp <= 0) { e.state = 'down'; e.t = 0; e.vx = s.face * 3.5; e.dead = true; dropMaterial(e); return; }
+  if (e.hp <= 0) {
+    e.state = 'down'; e.t = 0; e.vx = s.face * 3.5; e.dead = true; dropMaterial(e);
+    gainMoney(e.big ? 300 : 30, e.x - st.camX, e.y - 20); addExp(e.big ? 60 : 10);
+    if (e.big) dropMaterial(e);
+    return;
+  }
+  if (e.big) { if (big || ++e.armor >= 4) { e.armor = 0; e.state = 'hurt'; e.t = 0; e.vx = s.face * 1; } return; }
   if (big || s.knock) { e.state = 'down'; e.t = 0; e.vx = s.face * 3.5; return; }
   e.state = 'hurt'; e.t = 0; e.vx = s.face * 1.6;
 }
@@ -1080,7 +1097,7 @@ function updateEnemies() {
   const p = st.p, half = p.ps.cart ? 46 : 0;
   for (const e of st.enemies) {
     e.t++; if (e.flash) e.flash--;
-    const reach = 30 + half, spd = 0.95 * Math.min(1.4, 0.8 + frac() * 0.6);
+    const reach = (e.big ? 44 : 30) + half, spd = (e.big ? 0.6 : 0.95) * Math.min(1.4, 0.8 + frac() * 0.6);
     if (e.state === 'walk') {
       const side = e.x > p.x ? 1 : -1;
       const tx = p.x + side * reach, ty = p.y;
@@ -1092,9 +1109,9 @@ function updateEnemies() {
       e.y = Math.max(LANE_TOP, Math.min(LANE_BOT, e.y));
       if (e.cd > 0) e.cd--;
       if (Math.abs(dx) < 6 && Math.abs(dy) < 5 && e.cd === 0) { e.state = 'windup'; e.t = 0; }
-    } else if (e.state === 'windup') { if (e.t > 20) { e.state = 'punch'; e.t = 0; } }
+    } else if (e.state === 'windup') { if (e.t > (e.big ? 28 : 20)) { e.state = 'punch'; e.t = 0; } }
     else if (e.state === 'punch') {
-      if (e.t === 2 && p.z < 12 && Math.abs(p.y - e.y) < (p.ps.cart ? 14 : 9) && Math.abs(p.x - e.x) < reach + 8 && Math.sign(p.x - e.x) === e.face) hurtPlayer(e.x, 1);
+      if (e.t === 2 && p.z < 12 && Math.abs(p.y - e.y) < (p.ps.cart ? 14 : 9) + (e.big ? 4 : 0) && Math.abs(p.x - e.x) < reach + 8 && Math.sign(p.x - e.x) === e.face) hurtPlayer(e.x, e.big ? 2 : 1);
       if (e.t > 10) { e.state = 'walk'; e.t = 0; e.cd = 60 + Math.floor(Math.random() * 40); }
     } else if (e.state === 'hurt') { e.x += e.vx; e.vx *= 0.8; if (e.t > 14) { e.state = 'walk'; e.cd = 20; } }
     else if (e.state === 'down') {
@@ -1139,6 +1156,225 @@ function playerDown() {
     p.hp = p.maxHp; p.inv = 150;
     st.kaiju.hp = st.kaiju.maxHp; st.enemies = [];
   }
+}
+
+// =====================================================================
+// 宇宙フェーズ（プロペラで空を飛べるようになってから）
+// =====================================================================
+let stars = [];
+function startSpace() {
+  setPhase('street'); closePanels(); resetInputs();
+  const p = newPlayer(); p.x = 110; p.y = 160;
+  st = { space: true, p, enemies: [], shots: [], ebul: [], drops: [], t: 0, motherAt: 60 * 38, mother: null, cleared: false, combo: 0, comboT: 0, finText: 0, camX: 0, helpers: [], hazards: [], kaiju: null };
+  if (!stars.length) for (let i = 0; i < 90; i++) stars.push({ x: Math.random() * 480, y: Math.random() * H, z: 0.3 + Math.random() * 1.7 });
+  $('btnAttack').textContent = '撃つ';
+  showToast('宇宙まで来た！宇宙人の母艦を叩け！', 1800);
+}
+const spaceBox = (p) => ({ x: p.x - 56, y: p.y - 62, w: 112, h: 66 });
+function spawnSpace(kind) {
+  const y = rand(56, 200), d = diff();
+  if (kind === 'ufo') st.enemies.push({ kind, x: W + 30, y, by: y, w: 30, h: 15, hp: Math.round(3 * d), vx: -1.3 - Math.random() * 0.6, t: rand(0, 100), cd: rand(60, 140), money: 40, exp: 12 });
+  else if (kind === 'rock') st.enemies.push({ kind, x: W + 30, y, w: 22, h: 20, hp: Math.round(2 * d), vx: -2.2 - Math.random(), vy: rand(-0.4, 0.4), t: 0, money: 20, exp: 6 });
+  else { const hp = Math.round(45 * d); st.mother = { kind: 'mother', x: W + 90, y: 110, w: 84, h: 42, hp, maxHp: hp, t: 0, cd: 90, money: 500, exp: 80 }; st.enemies.push(st.mother); showToast('中ボス：宇宙人の母艦！', 1500); }
+}
+function spaceUpdate() {
+  const p = st.p, ps = p.ps;
+  st.t++;
+  let mx = 0, my = 0;
+  if (input.left) mx -= 1; if (input.right) mx += 1; if (input.up) my -= 1; if (input.down) my += 1;
+  const sp = ps.speed * 1.25;
+  if (p.dashT > 0) { p.dashT--; p.x += 5; } else { p.x += mx * sp; p.y += my * sp; }
+  p.x = Math.max(70, Math.min(W - 70, p.x)); p.y = Math.max(100, Math.min(H - 6, p.y));
+  if (input.jumpPressed && p.dashT === 0) { p.dashT = 14; p.inv = Math.max(p.inv, 16); SE.jump(); }
+  input.jumpPressed = false;
+  // 3連撃（屋台の砲台から）
+  if (input.attackPressed) {
+    if (p.atkT === 0) { p.step = (p.window > 0 && p.step < 3) ? p.step + 1 : 1; spaceAttack(p.step); }
+    else if (p.step < 3) p.buffered = true;
+  }
+  input.attackPressed = false;
+  if (p.atkT > 0) { p.atkT--; if (p.atkT === 0) { if (p.buffered && p.step < 3) { p.buffered = false; p.step++; spaceAttack(p.step); } else { p.window = p.step >= 3 ? 0 : 22; if (p.step >= 3) p.step = 0; } } }
+  else if (p.window > 0 && --p.window === 0) p.step = 0;
+  if (p.inv > 0) p.inv--;
+  if (p.muzzle > 0) p.muzzle--;
+
+  // 敵の出現
+  if (!st.mother && st.t < st.motherAt && st.t % Math.max(28, Math.round(60 / diff())) === 0) spawnSpace(Math.random() < 0.65 ? 'ufo' : 'rock');
+  if (!st.mother && st.t === st.motherAt) spawnSpace('mother');
+  // 敵の動き
+  const pb = spaceBox(p);
+  for (const e of st.enemies) {
+    e.t++; if (e.flash) e.flash--;
+    if (e.kind === 'ufo') {
+      e.x += e.vx; e.y = e.by + Math.sin(e.t / 25) * 18;
+      if (--e.cd <= 0 && e.x < W - 20) { e.cd = rand(100, 160) / Math.min(1.6, diff()); const dx = p.x - e.x, dy = p.y - 30 - e.y, l = Math.hypot(dx, dy) || 1; st.ebul.push({ x: e.x, y: e.y, vx: dx / l * 2.4, vy: dy / l * 2.4 }); }
+    } else if (e.kind === 'rock') { e.x += e.vx; e.y += e.vy; }
+    else if (e.kind === 'mother') {
+      e.x += (W - 70 - e.x) * 0.02; e.y = 110 + Math.sin(e.t / 60) * 60;
+      if (--e.cd <= 0) {
+        e.cd = Math.round(80 / Math.min(1.5, diff()));
+        if (Math.random() < 0.6) for (let i = -3; i <= 3; i++) st.ebul.push({ x: e.x - 30, y: e.y + 10, vx: -2.4, vy: i * 0.5 });
+        else { spawnSpace('ufo'); spawnSpace('ufo'); }
+      }
+    }
+    if (e.hp > 0 && p.inv === 0 && p.dashT === 0 && overlapBox(pb, { x: e.x - e.w / 2, y: e.y - e.h / 2, w: e.w, h: e.h })) spaceHurt();
+  }
+  st.enemies = st.enemies.filter((e) => e.hp > 0 && e.x > -60);
+  for (const b of st.ebul) { b.x += b.vx; b.y += b.vy; if (p.inv === 0 && p.dashT === 0 && b.x > pb.x && b.x < pb.x + pb.w && b.y > pb.y && b.y < pb.y + pb.h) { b.dead = true; spaceHurt(); } }
+  st.ebul = st.ebul.filter((b) => !b.dead && b.x > -20 && b.x < W + 20 && b.y > -20 && b.y < H + 20);
+  // 自分の弾
+  for (const s of st.shots) {
+    if (s.delay > 0) { s.delay--; s.x = p.x + 80; s.y = p.y - 34; continue; }
+    if (s.homing) {
+      const t = st.enemies.slice().sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0];
+      if (t) { s.vx += Math.sign(t.x - s.x) * 0.3; s.vy += Math.sign(t.y - s.y) * 0.3; s.vx = Math.max(-6, Math.min(6, s.vx)); s.vy = Math.max(-4, Math.min(4, s.vy)); }
+      if (frame % 3 === 0) particles.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: 12, col: 'E', world: true });
+    }
+    s.x += s.vx; s.y += s.vy || 0; s.life--; if (s.rot !== undefined) s.rot += 0.35;
+    for (const e of st.enemies) {
+      if (s.life <= 0 || e.hp <= 0 || s.hit.has(e)) continue;
+      const r = s.kind === 'big' ? 16 : 6;
+      if (Math.abs(e.x - s.x) < e.w / 2 + r && Math.abs(e.y - s.y) < e.h / 2 + r) {
+        s.hit.add(e); e.hp -= s.dmg; e.flash = 5; st.combo++; st.comboT = 100;
+        s.kind === 'chikuwa' ? SE.hit() : SE.bigHit();
+        if (e.hp <= 0) spaceKill(e);
+        if (!s.pierce) s.life = 0;
+      }
+    }
+    if (s.x > W + 40 || s.x < -40) s.life = 0;
+  }
+  st.shots = st.shots.filter((s) => s.life > 0);
+  // 素材は近くに来ると吸い寄せられる
+  for (const d of st.drops) {
+    d.x -= 0.6; const dx = p.x - d.x, dy = p.y - 30 - d.y, l = Math.hypot(dx, dy);
+    if (l < 90) { d.x += dx / l * 3; d.y += dy / l * 3; }
+    if (l < 30) { d.got = true; addMat(d.id); SE.pickup(); floaters.push({ text: MATS[d.id].name + ' GET', x: d.x, y: d.y - 20, life: 60, col: 'y' }); }
+  }
+  st.drops = st.drops.filter((d) => !d.got && d.x > -20);
+  for (const s of stars) { s.x -= s.z; if (s.x < 0) { s.x = W; s.y = Math.random() * H; } }
+  if (st.comboT > 0 && --st.comboT === 0) st.combo = 0;
+  if (st.finText > 0) st.finText--;
+  updateParticles();
+  if (shake > 0) shake--;
+}
+const overlapBox = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+function spaceAttack(step) {
+  const p = st.p, bonus = run.dmgBonus + lvBonus(), x = p.x + 80, y = p.y - 34;
+  p.muzzle = 8;
+  if (step === 1) { p.atkT = 10; SE.throw1(); st.shots.push({ kind: 'chikuwa', x, y, vx: 7, vy: 0, dmg: 1 + bonus, life: 80, hit: new Set() }); }
+  else if (step === 2) { p.atkT = 12; SE.throw1(); for (const vy of [-1.2, 1.2]) st.shots.push({ kind: 'chikuwa', x, y, vx: 7, vy, dmg: 1 + bonus, life: 80, hit: new Set() }); }
+  else if (p.ps.missile) { p.atkT = 28; SE.throw3(); st.finText = 70; for (let k = 0; k < 3; k++) st.shots.push({ kind: 'missile', x, y, vx: 2, vy: (k - 1) * 2, dmg: 3 + bonus, life: 140, hit: new Set(), homing: true, delay: 4 + k * 5 }); }
+  else { p.atkT = 30; SE.throw3(); st.finText = 70; shake = 6; st.shots.push({ kind: 'big', x, y, vx: 5, vy: 0, dmg: 3 + bonus, life: 90, hit: new Set(), pierce: true, rot: 0 }); }
+}
+function spaceKill(e) {
+  const d = diff();
+  gainMoney(e.money, e.x, e.y); addExp(e.exp);
+  for (let i = 0; i < (e.kind === 'mother' ? 60 : 12); i++) particles.push({ x: e.x + rand(-e.w / 2, e.w / 2), y: e.y + rand(-e.h / 2, e.h / 2), vx: rand(-3, 3), vy: rand(-3, 3), life: rand(20, 40), col: pick(['y', 'o', 'w']), world: true });
+  noise(0.25, 0.1);
+  const ids = Object.keys(MATS).filter((k) => MATS[k].alien);
+  if (e.kind === 'mother') {
+    for (let i = 0; i < 4; i++) st.drops.push({ id: pick(ids), x: e.x + rand(-30, 30), y: e.y + rand(-20, 20), t: 0 });
+    st.cleared = true; run.stages++; shake = 30;
+    showToast('母艦撃沈！屋台に戻ろう', 1800);
+    setTimeout(() => { if (phase === 'street' && st && st.space) { for (const dr of st.drops) addMat(dr.id); $('fade').style.opacity = 1; setTimeout(() => { if (phase === 'street') enterBase(); $('fade').style.opacity = 0; }, 500); } }, 2200);
+  } else if (Math.random() < 0.55) st.drops.push({ id: pick(ids), x: e.x, y: e.y, t: 0 });
+}
+function spaceHurt() {
+  const p = st.p;
+  if (p.inv > 0) return;
+  if (p.ps.armor && Math.random() < 0.35) { p.inv = 30; floaters.push({ text: '装甲で防いだ！', x: p.x, y: p.y - 50, life: 50, col: 'c' }); return; }
+  p.hp--; p.inv = 80; shake = 8; SE.hurt();
+  if (p.hp <= 0) {
+    p.hp = 0; showToast('やられた…屋台に逃げ帰る', 1800);
+    for (const k of Object.keys(run.mats)) run.mats[k] = Math.floor(run.mats[k] / 2);
+    st.cleared = true;
+    setTimeout(() => { if (phase === 'street') { $('fade').style.opacity = 1; setTimeout(() => { enterBase(); $('fade').style.opacity = 0; }, 500); } }, 1500);
+  }
+}
+function renderSpace() {
+  ctx.fillStyle = '#04041c'; ctx.fillRect(0, 0, W, H);
+  for (const s of stars) { ctx.fillStyle = s.z > 1.3 ? P.w : s.z > 0.8 ? P.E : P.e; ctx.fillRect(Math.round(s.x), Math.round(s.y), s.z > 1.5 ? 2 : 1, 1); }
+  // 地球
+  ctx.fillStyle = '#1848b8'; ctx.beginPath(); ctx.ellipse(W / 2, H + 300, W, 330, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#38a838'; for (let i = 0; i < 6; i++) { ctx.fillRect(((i * 97 - frame * 0.2) % (W + 80) + W + 80) % (W + 80) - 40, H - 22 + (i % 3) * 5, 50, 6); }
+  ctx.fillStyle = 'rgba(120,200,255,.35)'; ctx.fillRect(0, H - 34, W, 3);
+  const p = st.p;
+  for (const d of st.drops) drawImg(SPR['mat_' + d.id], d.x - 6, d.y - 6);
+  for (const e of st.enemies) {
+    if (e.flash && frame % 2) continue;
+    if (e.kind === 'ufo') drawImg(SPR.ufo, e.x - 15, e.y - 8);
+    else if (e.kind === 'rock') { ctx.fillStyle = P.m; ctx.fillRect(Math.round(e.x - 11), Math.round(e.y - 9), 22, 18); ctx.fillStyle = P.x; ctx.fillRect(Math.round(e.x - 8), Math.round(e.y - 6), 8, 6); ctx.fillStyle = P.h; ctx.fillRect(Math.round(e.x + 2), Math.round(e.y + 2), 5, 4); }
+    else drawImg(SPR.ufoBig, e.x - 42, e.y - 21);
+  }
+  for (const b of st.ebul) { ctx.fillStyle = P.p; ctx.fillRect(Math.round(b.x - 3), Math.round(b.y - 3), 6, 6); ctx.fillStyle = P.w; ctx.fillRect(Math.round(b.x - 1), Math.round(b.y - 1), 2, 2); }
+  for (const s of st.shots) {
+    if (s.delay > 0) continue;
+    if (s.kind === 'big') { ctx.save(); ctx.translate(Math.round(s.x), Math.round(s.y)); ctx.rotate(s.rot); ctx.drawImage(SPR.bigChikuwa.img, -20, -8); ctx.restore(); }
+    else if (s.kind === 'missile') { ctx.fillStyle = P.E; ctx.fillRect(Math.round(s.x - 8), Math.round(s.y - 3), 16, 6); ctx.fillStyle = P.r; ctx.fillRect(Math.round(s.x + 6), Math.round(s.y - 3), 4, 6); }
+    else drawImg(SPR.chikuwa, s.x - 7, s.y - 3);
+  }
+  // 空飛ぶ屋台
+  if (!(p.inv > 0 && frame % 4 < 2 && p.dashT === 0)) {
+    const sm = SPR.stallSmall, sx = p.x - 75, sy = p.y - sm.h + 10 + Math.round(Math.sin(frame / 10) * 2);
+    for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? P.y : P.o; ctx.fillRect(Math.round(sx - 10 - i * 6 - (frame % 3) * 2), Math.round(sy + 70 + i), 8, 6); } // 噴射
+    drawImg(sm.back, sx, sy);
+    drawImg(SPR.oji_stand, sx + 60, sy + 22);
+    drawImg(sm.front, sx, sy);
+    drawStallMods(sx, sy, 0.5, false);
+    const bx = sx + 150;
+    ctx.fillStyle = P.d; ctx.fillRect(Math.round(bx), Math.round(sy + 50), 14, 8);
+    if (p.muzzle > 0) { ctx.fillStyle = P.y; ctx.fillRect(Math.round(bx + 14), Math.round(sy + 48), 8, 12); }
+    if (p.dashT > 0) for (let i = 0; i < 3; i++) { ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillRect(Math.round(sx - 30), Math.round(sy + 20 + i * 14), 24, 3); }
+  }
+  for (const q of particles) { ctx.fillStyle = P[q.col]; ctx.fillRect(Math.round(q.x), Math.round(q.y), 3, 3); }
+  for (const f of floaters) text(f.text, Math.round(f.x), Math.round(f.y), 10, f.col);
+  if (st.mother && st.mother.hp > 0) { text('宇宙人の母艦', W / 2, 26, 10, 'r'); ctx.fillStyle = P.d; ctx.fillRect(W / 2 - 90, 33, 180, 5); ctx.fillStyle = P.p; ctx.fillRect(W / 2 - 90, 33, Math.round(180 * st.mother.hp / st.mother.maxHp), 5); }
+  else { const left = Math.max(0, st.motherAt - st.t); ctx.fillStyle = P.d; ctx.fillRect(W / 2 - 50, 26, 100, 3); ctx.fillStyle = P.y; ctx.fillRect(W / 2 - 50, 26, Math.round(100 * (1 - left / st.motherAt)), 3); }
+}
+
+// ---------- お金と経験値 ----------
+function gainMoney(base, x, y) {
+  const m = Math.round(base * diff() / 10) * 10;
+  run.money += m;
+  floaters.push({ text: '+¥' + m, x: x, y: y - 30, life: 50, col: 'y' });
+}
+function needExp(lv) { return 30 + lv * 20; }
+function lvBonus() { return Math.floor((run.lv - 1) / 2); }
+function addExp(n) {
+  run.exp += n;
+  while (run.exp >= needExp(run.lv)) {
+    run.exp -= needExp(run.lv); run.lv++;
+    SE.success(); showToast('レベルアップ！ Lv' + run.lv + '（体力と攻撃力が上がった）', 1600);
+    if (st && st.p) { st.p.maxHp++; st.p.hp = Math.min(st.p.maxHp, st.p.hp + 2); }
+  }
+}
+
+// ---------- 宇宙人の闇商人 ----------
+function rollMerchant() {
+  const ids = Object.keys(MATS).filter((k) => MATS[k].alien);
+  run.stock = shuffle(ids.slice()).slice(0, 3).map((id) => ({ id, price: Math.round(rand(250, 450) / 10) * 10, sold: false }));
+  const bp = nextBlueprint();
+  run.partOffer = bp ? { id: bp.id, price: 2500 + run.built.length * 1000, sold: false } : null;
+}
+function openMerchant() {
+  closePanels(); $('merchantPanel').classList.add('show');
+  const box = $('merchList'); box.innerHTML = '';
+  const add = (label, price, sold, onBuy) => {
+    const b = document.createElement('button'); b.className = 'mat';
+    b.innerHTML = label + '<br><small>' + (sold ? '売り切れ' : '¥' + price) + '</small>';
+    b.disabled = sold || run.money < price;
+    b.onclick = () => { if (run.money < price) return; run.money -= price; onBuy(); SE.coin(); openMerchant(); };
+    box.appendChild(b);
+  };
+  for (const it of run.stock) add(MATS[it.id].name + (debugAnswers ? '（' + run.props[it.id] + '）' : ''), it.price, it.sold, () => { it.sold = true; addMat(it.id); });
+  if (run.partOffer && !isBuilt(run.partOffer.id)) {
+    const bp = BLUEPRINTS.find((b) => b.id === run.partOffer.id);
+    add('完成品「' + bp.name + '」の部品（合成なしで進化）', run.partOffer.price, run.partOffer.sold, () => {
+      run.partOffer.sold = true; run.built.push(bp.id); closePanels();
+      openDialog('おじさん', ['高かったが…「' + bp.name + '」を手に入れた！', bp.desc + '。'], null, openMerchant);
+    });
+  }
+  $('merchMoney').textContent = '所持金 ¥' + run.money;
 }
 
 // ---------- 怪獣 ----------
@@ -1344,7 +1580,8 @@ function drawStallMods(x, y, s, flip) {
 function render() {
   ctx.save();
   if (shake > 0) ctx.translate(Math.round(rand(-2.5, 2.5)), Math.round(rand(-2, 2)));
-  if (phase === 'street' && st) renderStreet();
+  if (phase === 'street' && st && st.space) renderSpace();
+  else if (phase === 'street' && st) renderStreet();
   else renderShop();
   ctx.restore();
   if (phase !== 'title') timeTint();
@@ -1531,8 +1768,9 @@ function drawEnemy(e) {
   if (e.state === 'dead' && frame % 4 < 2) return;
   let pose = 'walk' + (Math.floor(e.t / 10) % 2);
   if (e.state === 'windup') pose = 'windup'; else if (e.state === 'punch') pose = 'punch'; else if (e.state === 'hurt') pose = 'hurt'; else if (e.state === 'down' || e.state === 'dead') pose = 'down';
-  const spr = SPR['al_' + pose];
+  const spr = SPR[(e.big ? 'boss_' : 'al_') + pose];
   drawImg(spr, e.x - spr.w / 2 - st.camX, e.y - spr.h, e.face > 0);
+  if (e.big && e.state !== 'dead') { ctx.fillStyle = P.d; ctx.fillRect(Math.round(e.x - 20 - st.camX), Math.round(e.y - spr.h - 8), 40, 4); ctx.fillStyle = P.p; ctx.fillRect(Math.round(e.x - 20 - st.camX), Math.round(e.y - spr.h - 8), Math.round(40 * Math.max(0, e.hp) / e.maxHp), 4); }
 }
 function drawShot(s) {
   if (s.delay > 0) return;
@@ -1555,9 +1793,10 @@ function renderHUD() {
   }
   if (phase === 'street' && st) {
     const p = st.p;
+    if (st.space) { for (let i = 0; i < p.maxHp; i++) ctx.drawImage(i < p.hp ? SPR.heart.img : SPR.heartEmpty.img, 42 + i * 11, 21); text('Lv' + run.lv + '　素材 ' + Object.values(run.mats).reduce((a, b) => a + b, 0) + '　¥' + run.money, 44, 40, 9, 'y', 'left'); if (st.combo >= 2) text(st.combo + ' HIT', W - 50, 30, 14, 'y'); if (st.finText > 0) text(p.ps.missile ? 'おでんミサイル発射！' : 'ちくわ大車輪！', W / 2, 52, 15, 'o'); return; }
     for (let i = 0; i < p.maxHp; i++) ctx.drawImage(i < p.hp ? SPR.heart.img : SPR.heartEmpty.img, 42 + i * 11, 21);
     const nm = Object.values(run.mats).reduce((a, b) => a + b, 0);
-    text('素材 ' + nm, 44, 40, 9, 'y', 'left');
+    text('Lv' + run.lv + '　素材 ' + nm + '　¥' + run.money, 44, 40, 9, 'y', 'left');
     if (st.combo >= 2) text(st.combo + ' HIT', W - 50, 30, 14, 'y');
     for (let i = 0; i < 3; i++) { ctx.fillStyle = i < p.step ? P.y : 'rgba(255,255,255,.25)'; ctx.fillRect(W - 76 + i * 14, 42, 10, 4); }
     if (st.finText > 0) text(p.ps.missile ? 'おでんミサイル発射！' : 'ちくわ三連・大車輪！', W / 2, 52, 15, 'o');
@@ -1650,6 +1889,7 @@ function init() {
     if ($('synthPanel').classList.contains('show')) renderMatList();
     if ($('rumorPanel').classList.contains('show')) openRumors();
   };
+  $('toMerchant').onclick = openMerchant; $('merchBack').onclick = openBaseMenu;
   $('toSynth').onclick = openSynth; $('toRumor').onclick = openRumors;
   $('toSortie').onclick = () => { $('fade').style.opacity = 1; setTimeout(() => { startStage(false); $('fade').style.opacity = 0; }, 400); };
   $('synthBack').onclick = openBaseMenu; $('rumorBack').onclick = openBaseMenu;

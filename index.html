@@ -71,6 +71,9 @@
     display: none; flex-direction: column; pointer-events: auto; z-index: 4;
   }
   .panel.show { display: flex; }
+  #synthPanel { width: min(74%, 680px); }
+  #matList { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  #matList .mat { font-size: 12px; padding: 5px 6px; min-width: 0; }
   .panel h2 { margin: 0 0 6px; font-size: 17px; color: #fcb800; }
   .panel .sub { font-size: 12px; opacity: .85; line-height: 1.5; }
   .scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; flex: 1; margin: 6px 0; }
@@ -143,6 +146,7 @@
   <div class="row">
     <button class="pbtn" id="toSynth">合成する</button>
     <button class="pbtn alt" id="toRumor">噂メモ</button>
+    <button class="pbtn alt" id="toMerchant">闇商人</button>
     <button class="pbtn" id="toSortie">出撃する</button>
   </div>
 </div>
@@ -159,6 +163,14 @@
   </div>
 </div>
 
+<div class="panel" id="merchantPanel">
+  <h2>宇宙人の闇商人</h2>
+  <div class="sub">「イラッシャイ…。ナンデモ　アルヨ…タカイケド」　品ぞろえは来るたびに変わる。</div>
+  <div class="sub" id="merchMoney"></div>
+  <div class="scroll"><div class="row" id="merchList"></div></div>
+  <div class="row"><button class="pbtn alt" id="merchBack">もどる</button></div>
+</div>
+
 <div class="panel" id="rumorPanel">
   <h2>噂メモ</h2>
   <div class="sub">お客さんや街の人から聞いた話。全部が本当とは限らない…</div>
@@ -168,7 +180,7 @@
 
 <div class="screen show" id="titleScreen">
   <h1>おでん要塞（仮）</h1>
-  <p style="font-size:12px;opacity:.75">試作その5（デバッグ版：短い時間でも最後まで遊べる）</p>
+  <p style="font-size:12px;opacity:.75">試作その6（デバッグ版：短い時間でも最後まで遊べる）</p>
   <p>移動時間を入力してください</p>
   <div class="tRow">
     <input id="tMin" type="number" inputmode="numeric" min="3" max="900" value="10"> <span>分</span>
