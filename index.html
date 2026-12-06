@@ -71,9 +71,15 @@
     display: none; flex-direction: column; pointer-events: auto; z-index: 4;
   }
   .panel.show { display: flex; }
-  #synthPanel { width: min(74%, 680px); }
-  #matList { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  #matList .mat { font-size: 12px; padding: 5px 6px; min-width: 0; }
+  /* 合成画面は全画面に近い大きさで、左に設計図、右に素材の一覧 */
+  #synthPanel { left: calc(env(safe-area-inset-left, 0px) + 76px); width: auto; flex-direction: row; gap: 10px; }
+  #synthPanel.show { display: flex; }
+  .synthSide { width: 40%; min-width: 180px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
+  .synthSide .bp { font-size: 12px; }
+  .synthList { flex: 1; margin: 0; min-height: 0; }
+  #matList { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  #matList .mat { font-size: 13px; padding: 8px 8px; min-height: 48px; min-width: 0; }
+  .selBox { background: rgba(0,0,0,.4); border-radius: 8px; padding: 6px 8px; font-size: 13px; }
   .panel h2 { margin: 0 0 6px; font-size: 17px; color: #fcb800; }
   .panel .sub { font-size: 12px; opacity: .85; line-height: 1.5; }
   .scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; flex: 1; margin: 6px 0; }
@@ -152,15 +158,17 @@
 </div>
 
 <div class="panel" id="synthPanel">
-  <h2>合成</h2>
-  <div id="synthBp"></div>
-  <div class="sub">素材を2つ選んでください（同じ素材を2回選ぶこともできます）。おでんの具は1つ¥100で使えます。</div>
-  <div class="scroll"><div class="row" id="matList"></div></div>
-  <div class="sub" id="synthSel">選択：なし</div>
-  <div class="row" style="margin-top:6px">
-    <button class="pbtn" id="doSynth" disabled>合成する</button>
-    <button class="pbtn alt" id="synthBack">もどる</button>
+  <div class="synthSide">
+    <h2>合成</h2>
+    <div id="synthBp"></div>
+    <div class="sub">右から素材を2つ選ぶ（同じ素材を2回でもOK）。おでんの具は1つ¥100。</div>
+    <div class="selBox" id="synthSel">選択：なし</div>
+    <div class="row">
+      <button class="pbtn" id="doSynth" disabled>合成する</button>
+      <button class="pbtn alt" id="synthBack">もどる</button>
+    </div>
   </div>
+  <div class="scroll synthList"><div id="matList"></div></div>
 </div>
 
 <div class="panel" id="merchantPanel">
@@ -180,7 +188,7 @@
 
 <div class="screen show" id="titleScreen">
   <h1>おでん要塞（仮）</h1>
-  <p style="font-size:12px;opacity:.75">試作その6（デバッグ版：短い時間でも最後まで遊べる）</p>
+  <p style="font-size:12px;opacity:.75">試作その7（デバッグ版：短い時間でも最後まで遊べる）</p>
   <p>移動時間を入力してください</p>
   <div class="tRow">
     <input id="tMin" type="number" inputmode="numeric" min="3" max="900" value="10"> <span>分</span>
@@ -200,6 +208,7 @@
   <button class="menuBtn" id="resumeBtn">つづける</button>
   <button class="menuBtn sub" id="debugBtn">入力表示：オフ</button>
   <button class="menuBtn sub" id="answerBtn">（デバッグ）合成の答え：オフ</button>
+  <button class="menuBtn sub" id="evolveBtn">（デバッグ）屋台を1段階進化させる</button>
   <button class="menuBtn sub" id="skipBtn">（デバッグ）時間を1分進める</button>
   <button class="menuBtn sub" id="restartBtn">タイトルにもどる</button>
 </div>

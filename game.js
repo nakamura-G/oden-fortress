@@ -2,7 +2,7 @@
 // お昼：屋台でおでんを煮て出す → 人助けイベント → 宇宙人襲来 → 生身のおじさんがベルトスクロールで戦う
 'use strict';
 
-const VERSION = 'proto-6.0';
+const VERSION = 'proto-7.0';
 let W = 400; const H = 216;
 
 // ---------- パレット ----------
@@ -826,7 +826,7 @@ function openBaseMenu() {
 }
 function openSynth() {
   closePanels(); $('synthPanel').classList.add('show'); synthSel = [];
-  $('synthBp').innerHTML = bpHtml(nextBlueprint()) + (debugAnswers && nextBlueprint() ? '<div class="bp" style="border-color:#3cbcfc">【答え】青い枠の素材どうしを組み合わせる</div>' : '');
+  $('synthBp').innerHTML = bpHtml(nextBlueprint()) + (debugAnswers && nextBlueprint() ? '<div class="bp" style="border-color:#3cbcfc">【答え】青い枠の素材どうし</div>' : '');
   renderMatList();
 }
 function renderMatList() {
@@ -1890,6 +1890,13 @@ function init() {
     if ($('rumorPanel').classList.contains('show')) openRumors();
   };
   $('toMerchant').onclick = openMerchant; $('merchBack').onclick = openBaseMenu;
+  $('evolveBtn').onclick = () => {
+    if (!run) return;
+    const bp = nextBlueprint();
+    if (!bp) { showToast('これ以上進化できない', 1000); return; }
+    run.built.push(bp.id); showToast('（デバッグ）「' + bp.name + '」を付けた', 1400);
+    if (phase === 'base') openBaseMenu();
+  };
   $('toSynth').onclick = openSynth; $('toRumor').onclick = openRumors;
   $('toSortie').onclick = () => { $('fade').style.opacity = 1; setTimeout(() => { startStage(false); $('fade').style.opacity = 0; }, 400); };
   $('synthBack').onclick = openBaseMenu; $('rumorBack').onclick = openBaseMenu;
