@@ -1,6 +1,6 @@
 // オフライン対応：ゲームのファイルを端末に保存し、機内モードでも起動できるようにする。
 // ファイルを更新したら CACHE の番号を必ず上げること（上げないと古い版が使われ続ける）。
-const CACHE = 'oden-fortress-v1';
+const CACHE = 'oden-fortress-v2';
 const FILES = [
   './',
   './index.html',

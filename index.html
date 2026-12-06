@@ -73,6 +73,20 @@
     right: calc(env(safe-area-inset-right, 0px) + 60px);
     bottom: calc(env(safe-area-inset-bottom, 0px) + 134px);
   }
+  /* 営業中は具材ボタン、戦闘中はスティックと攻撃ボタン */
+  body[data-phase="shop"] #stickZone, body[data-phase="shop"] #stickHint,
+  body[data-phase="shop"] #btnJump, body[data-phase="shop"] #btnShoot, body[data-phase="shop"] #btnSwap,
+  body[data-phase="invasion"] #stickZone, body[data-phase="invasion"] #stickHint,
+  body[data-phase="invasion"] #btnJump, body[data-phase="invasion"] #btnShoot, body[data-phase="invasion"] #btnSwap,
+  body[data-phase="invasion"] .serve, body[data-phase="action"] .serve { display: none; }
+  .serve {
+    width: 76px; height: 76px; font-size: 14px;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 26px);
+    background: rgba(168,16,0,.55);
+  }
+  #serve_konnyaku { right: calc(env(safe-area-inset-right, 0px) + 30px); font-size: 12px; }
+  #serve_daikon { right: calc(env(safe-area-inset-right, 0px) + 116px); }
+  #serve_chikuwa { right: calc(env(safe-area-inset-right, 0px) + 202px); }
   #btnPause {
     width: 44px; height: 44px; font-size: 16px; border-radius: 10px;
     left: calc(env(safe-area-inset-left, 0px) + 24px);
@@ -111,7 +125,7 @@
   }
 </style>
 </head>
-<body>
+<body data-phase="shop">
 <canvas id="game" width="256" height="144"></canvas>
 
 <div id="controls">
@@ -123,6 +137,9 @@
   <div class="btn" id="btnJump">ジャンプ</div>
   <div class="btn" id="btnSwap">具材</div>
   <div class="btn" id="btnPause">II</div>
+  <div class="btn serve" id="serve_chikuwa">ちくわ</div>
+  <div class="btn serve" id="serve_daikon">大根</div>
+  <div class="btn serve" id="serve_konnyaku">こんにゃく</div>
 </div>
 
 <div id="inputDebug"></div>
@@ -130,9 +147,9 @@
 
 <div class="screen show" id="titleScreen">
   <h1>おでん要塞（仮）</h1>
-  <p>試作その1：操作テスト</p>
-  <p style="font-size:12px;opacity:.8">左半分をなぞって移動・照準（上で上撃ち、空中で下撃ち）<br>
-  右のボタンでジャンプ・撃つ（押しっぱなしで連射）・具材の切り替え</p>
+  <p>試作その2：お昼の営業から</p>
+  <p style="font-size:12px;opacity:.8">お昼：お客さんの注文（吹き出し）どおりに具材ボタンを押して出す<br>
+  宇宙人が来たら：左半分で移動・照準、右のボタンでジャンプ・撃つ・具材切り替え</p>
   <button class="menuBtn" id="startBtn">開店する</button>
   <p style="font-size:11px;opacity:.6" id="versionLabel"></p>
 </div>
