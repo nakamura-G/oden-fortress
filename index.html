@@ -20,31 +20,21 @@
     font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif; color: #fcfcfc;
   }
   body { position: fixed; inset: 0; }
-  #game {
-    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-    image-rendering: pixelated; image-rendering: crisp-edges; background: #000;
-  }
+  #game { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); image-rendering: pixelated; image-rendering: crisp-edges; background: #000; }
   #controls { position: absolute; inset: 0; pointer-events: none; }
   #stickZone { position: absolute; left: 0; top: 0; bottom: 0; width: 45%; pointer-events: auto; }
   #stickBase, #stickKnob { position: absolute; border-radius: 50%; pointer-events: none; display: none; }
   #stickBase { width: 110px; height: 110px; margin: -55px 0 0 -55px; border: 3px solid rgba(252,252,252,.35); background: rgba(0,0,0,.15); }
   #stickKnob { width: 52px; height: 52px; margin: -26px 0 0 -26px; background: rgba(252,252,252,.45); }
-  #stickHint {
-    position: absolute; left: calc(env(safe-area-inset-left, 0px) + 40px); bottom: calc(env(safe-area-inset-bottom, 0px) + 40px);
-    width: 100px; height: 100px; border-radius: 50%; border: 3px dashed rgba(252,252,252,.25); pointer-events: none;
-  }
+  #stickHint { position: absolute; left: calc(env(safe-area-inset-left, 0px) + 40px); bottom: calc(env(safe-area-inset-bottom, 0px) + 40px); width: 100px; height: 100px; border-radius: 50%; border: 3px dashed rgba(252,252,252,.25); pointer-events: none; }
   .btn {
-    position: absolute; border-radius: 50%; pointer-events: auto;
-    display: flex; align-items: center; justify-content: center; text-align: center;
-    font-weight: bold; color: rgba(252,252,252,.95); line-height: 1.1;
-    border: 3px solid rgba(252,252,252,.55); background: rgba(0,0,0,.3); text-shadow: 0 1px 0 #000;
+    position: absolute; border-radius: 50%; pointer-events: auto; display: flex; align-items: center; justify-content: center; text-align: center;
+    font-weight: bold; color: rgba(252,252,252,.95); line-height: 1.1; border: 3px solid rgba(252,252,252,.55); background: rgba(0,0,0,.3); text-shadow: 0 1px 0 #000;
   }
   .btn.on { background: rgba(252,184,0,.6); border-color: #fcb800; }
   #btnAttack { width: 88px; height: 88px; font-size: 15px; right: calc(env(safe-area-inset-right, 0px) + 128px); bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); }
   #btnJump { width: 78px; height: 78px; font-size: 14px; right: calc(env(safe-area-inset-right, 0px) + 36px); bottom: calc(env(safe-area-inset-bottom, 0px) + 70px); }
   #btnPause { width: 44px; height: 44px; font-size: 16px; border-radius: 10px; left: calc(env(safe-area-inset-left, 0px) + 24px); top: calc(env(safe-area-inset-top, 0px) + 14px); }
-
-  /* 営業中のボタン */
   .shopBtn { width: 62px; height: 62px; font-size: 13px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); background: rgba(120,40,0,.6); }
   #add_tamago   { right: calc(env(safe-area-inset-right, 0px) + 22px); }
   #add_konnyaku { right: calc(env(safe-area-inset-right, 0px) + 90px); font-size: 11px; }
@@ -54,49 +44,64 @@
   #heat_down { left: calc(env(safe-area-inset-left, 0px) + 24px); }
   #heat_up   { left: calc(env(safe-area-inset-left, 0px) + 84px); }
 
-  /* 場面ごとの表示切り替え */
   body:not([data-phase="street"]) #stickZone, body:not([data-phase="street"]) #stickHint,
   body:not([data-phase="street"]) #btnAttack, body:not([data-phase="street"]) #btnJump { display: none; }
   body:not([data-phase="shop"]) .shopBtn, body:not([data-phase="shop"]) .heatBtn { display: none; }
+  body[data-phase="title"] #btnPause { display: none; }
 
-  /* 会話ウィンドウ */
+  /* 会話 */
   #dialog {
     position: absolute; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 10px);
-    width: min(78%, 620px); background: rgba(0,0,40,.88); border: 3px solid #fcfcfc; border-radius: 10px;
-    padding: 10px 14px 12px; display: none; pointer-events: auto; box-sizing: border-box;
+    width: min(78%, 620px); background: rgba(0,0,40,.9); border: 3px solid #fcfcfc; border-radius: 10px;
+    padding: 10px 14px 12px; display: none; pointer-events: auto; box-sizing: border-box; z-index: 5;
   }
   #dialog.show { display: block; }
   #dlgName { color: #fcb800; font-weight: bold; font-size: 14px; margin-bottom: 4px; }
   #dlgText { font-size: 16px; line-height: 1.5; min-height: 2.4em; }
   #dlgNext { position: absolute; right: 10px; bottom: 6px; font-size: 13px; opacity: .8; }
   #dlgChoices { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
-  #dlgChoices button {
-    flex: 1; min-width: 40%; padding: 10px 6px; font-size: 15px; font-weight: bold;
-    border: 2px solid #fcfcfc; border-radius: 8px; background: #a81000; color: #fcfcfc;
-  }
+  #dlgChoices button { flex: 1; min-width: 40%; padding: 10px 6px; font-size: 15px; font-weight: bold; border: 2px solid #fcfcfc; border-radius: 8px; background: #a81000; color: #fcfcfc; }
   #dlgChoices button.alt { background: #303060; }
 
-  .screen {
-    position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center;
-    background: rgba(0,0,0,.72); text-align: center; pointer-events: auto;
+  /* 屋台（拠点）メニュー・合成・噂メモ */
+  .panel {
+    position: absolute; right: calc(env(safe-area-inset-right, 0px) + 12px); top: calc(env(safe-area-inset-top, 0px) + 10px);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); width: min(54%, 470px);
+    background: rgba(20,10,0,.9); border: 3px solid #f8d878; border-radius: 12px; padding: 10px 12px; box-sizing: border-box;
+    display: none; flex-direction: column; pointer-events: auto; z-index: 4;
   }
+  .panel.show { display: flex; }
+  .panel h2 { margin: 0 0 6px; font-size: 17px; color: #fcb800; }
+  .panel .sub { font-size: 12px; opacity: .85; line-height: 1.5; }
+  .scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; flex: 1; margin: 6px 0; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pbtn { padding: 9px 12px; font-size: 14px; font-weight: bold; border: 2px solid #fcfcfc; border-radius: 8px; background: #a81000; color: #fcfcfc; }
+  .pbtn.alt { background: #303060; }
+  .pbtn:disabled { opacity: .4; }
+  .mat { padding: 6px 8px; font-size: 13px; border: 2px solid #bcbcbc; border-radius: 8px; background: #383838; color: #fcfcfc; text-align: left; line-height: 1.3; }
+  .mat.sel1 { border-color: #fcb800; background: #7c4a10; }
+  .mat.sel2 { border-color: #fc5c10; background: #a81000; }
+  .mat small { opacity: .8; font-size: 11px; }
+  .bp { background: rgba(0,0,0,.35); border: 2px dashed #f8d878; border-radius: 8px; padding: 6px 8px; font-size: 13px; margin-bottom: 4px; }
+  .rumor { font-size: 13px; line-height: 1.5; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,.15); }
+  .rumor b { color: #fcb800; }
+
+  .screen { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,.75); text-align: center; pointer-events: auto; z-index: 6; }
   .screen.show { display: flex; }
-  .screen h1 { font-size: 30px; margin: 0 0 6px; color: #fcb800; letter-spacing: 2px; }
-  .screen p { margin: 4px 16px; font-size: 14px; line-height: 1.6; }
-  .menuBtn { margin: 8px; padding: 12px 28px; font-size: 17px; font-weight: bold; border: 3px solid #fcfcfc; border-radius: 10px; background: #a81000; color: #fcfcfc; }
-  .menuBtn.sub { background: #303030; font-size: 14px; padding: 8px 20px; }
+  .screen h1 { font-size: 28px; margin: 0 0 4px; color: #fcb800; letter-spacing: 2px; }
+  .screen p { margin: 3px 16px; font-size: 14px; line-height: 1.55; }
+  .menuBtn { margin: 6px; padding: 11px 26px; font-size: 17px; font-weight: bold; border: 3px solid #fcfcfc; border-radius: 10px; background: #a81000; color: #fcfcfc; }
+  .menuBtn.sub { background: #303030; font-size: 14px; padding: 8px 18px; }
+  .tRow { display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; justify-content: center; }
+  .tRow input { width: 80px; font-size: 20px; padding: 6px; border-radius: 8px; border: 2px solid #fcfcfc; background: #202020; color: #fcfcfc; text-align: center; -webkit-user-select: text; user-select: text; }
+  .preset { padding: 6px 10px; font-size: 13px; border: 2px solid #bcbcbc; border-radius: 8px; background: #303030; color: #fcfcfc; }
   #rotate { position: absolute; inset: 0; display: none; background: #000; align-items: center; justify-content: center; text-align: center; font-size: 18px; line-height: 1.8; z-index: 10; }
   @media (orientation: portrait) { #rotate { display: flex; } }
-  #inputDebug {
-    position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 4px); transform: translateX(-50%);
-    font: 12px monospace; background: rgba(0,0,0,.6); padding: 2px 8px; border-radius: 6px; display: none; pointer-events: none; white-space: nowrap;
-  }
-  #toast {
-    position: absolute; left: 50%; top: 26%; transform: translateX(-50%);
-    font-size: 22px; font-weight: bold; color: #fcb800; text-shadow: 0 2px 0 #000, 0 0 6px #000;
-    pointer-events: none; opacity: 0; transition: opacity .3s; white-space: nowrap;
-  }
-  #fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .5s; }
+  #inputDebug { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 4px); transform: translateX(-50%); font: 12px monospace; background: rgba(0,0,0,.6); padding: 2px 8px; border-radius: 6px; display: none; pointer-events: none; white-space: nowrap; }
+  #toast { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); font-size: 21px; font-weight: bold; color: #fcb800; text-shadow: 0 2px 0 #000, 0 0 6px #000; pointer-events: none; opacity: 0; transition: opacity .3s; white-space: nowrap; z-index: 7; }
+  #fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .5s; z-index: 3; }
+  #emergency { position: absolute; inset: 0; pointer-events: none; display: none; z-index: 3; border: 8px solid #f00; box-sizing: border-box; animation: blink .4s infinite alternate; }
+  @keyframes blink { from { background: rgba(255,0,0,.0); } to { background: rgba(255,0,0,.28); } }
 </style>
 </head>
 <body data-phase="title">
@@ -118,6 +123,7 @@
   <div class="btn" id="btnPause">II</div>
 </div>
 
+<div id="emergency"></div>
 <div id="fade"></div>
 <div id="inputDebug"></div>
 <div id="toast"></div>
@@ -129,29 +135,66 @@
   <div id="dlgNext">▼ タップで次へ</div>
 </div>
 
+<!-- 屋台（拠点）メニュー -->
+<div class="panel" id="basePanel">
+  <h2>屋台に戻った</h2>
+  <div class="sub" id="baseInfo"></div>
+  <div class="scroll"><div id="baseBp"></div><div class="sub" id="baseMats"></div></div>
+  <div class="row">
+    <button class="pbtn" id="toSynth">合成する</button>
+    <button class="pbtn alt" id="toRumor">噂メモ</button>
+    <button class="pbtn" id="toSortie">出撃する</button>
+  </div>
+</div>
+
+<div class="panel" id="synthPanel">
+  <h2>合成</h2>
+  <div id="synthBp"></div>
+  <div class="sub">素材を2つ選んでください（同じ素材を2回選ぶこともできます）。おでんの具は1つ¥100で使えます。</div>
+  <div class="scroll"><div class="row" id="matList"></div></div>
+  <div class="sub" id="synthSel">選択：なし</div>
+  <div class="row" style="margin-top:6px">
+    <button class="pbtn" id="doSynth" disabled>合成する</button>
+    <button class="pbtn alt" id="synthBack">もどる</button>
+  </div>
+</div>
+
+<div class="panel" id="rumorPanel">
+  <h2>噂メモ</h2>
+  <div class="sub">お客さんや街の人から聞いた話。全部が本当とは限らない…</div>
+  <div class="scroll" id="rumorList"></div>
+  <div class="row"><button class="pbtn alt" id="rumorBack">もどる</button></div>
+</div>
+
 <div class="screen show" id="titleScreen">
   <h1>おでん要塞（仮）</h1>
-  <p>試作その3：屋台の営業と、生身のおじさんの戦い</p>
-  <p style="font-size:12px;opacity:.85">
-    お昼：下のボタンで具を鍋に入れ、火加減を見ながら煮る。煮えたら鍋の具をタップしてお客さんに出す<br>
-    宇宙人が来たら：左半分で移動（上下で奥と手前）。「投げる」を3回続けて押すとちくわ3連撃
-  </p>
+  <p style="font-size:12px;opacity:.75">試作その4（デバッグ版：短い時間でも最後まで遊べる）</p>
+  <p>移動時間を入力してください</p>
+  <div class="tRow">
+    <input id="tMin" type="number" inputmode="numeric" min="3" max="900" value="10"> <span>分</span>
+  </div>
+  <div class="tRow">
+    <button class="preset" data-m="5">5分</button><button class="preset" data-m="10">10分</button>
+    <button class="preset" data-m="30">30分</button><button class="preset" data-m="60">1時間</button>
+    <button class="preset" data-m="150">2時間半</button><button class="preset" data-m="420">7時間</button>
+  </div>
   <button class="menuBtn" id="startBtn">開店する</button>
   <p style="font-size:11px;opacity:.6" id="versionLabel"></p>
 </div>
 
 <div class="screen" id="pauseScreen">
   <h1>一時停止</h1>
+  <p style="font-size:12px;opacity:.8">※ 時計は止まりません（着陸の時刻は待ってくれない）</p>
   <button class="menuBtn" id="resumeBtn">つづける</button>
   <button class="menuBtn sub" id="debugBtn">入力表示：オフ</button>
-  <button class="menuBtn sub" id="skipBtn">（試作用）宇宙人襲来まで飛ばす</button>
-  <button class="menuBtn sub" id="restartBtn">最初からやり直す</button>
+  <button class="menuBtn sub" id="skipBtn">（デバッグ）時間を1分進める</button>
+  <button class="menuBtn sub" id="restartBtn">タイトルにもどる</button>
 </div>
 
 <div class="screen" id="endScreen">
   <h1 id="endTitle"></h1>
   <p id="endText"></p>
-  <button class="menuBtn" id="againBtn">もう一度</button>
+  <button class="menuBtn" id="againBtn">タイトルへ</button>
 </div>
 
 <div id="rotate">スマホを横向きにしてください<br>（縦向きロックを解除）</div>
