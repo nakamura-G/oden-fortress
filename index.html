@@ -34,6 +34,7 @@
   .btn.on { background: rgba(252,184,0,.6); border-color: #fcb800; }
   #btnAttack { width: 88px; height: 88px; font-size: 15px; right: calc(env(safe-area-inset-right, 0px) + 128px); bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); }
   #btnJump { width: 78px; height: 78px; font-size: 14px; right: calc(env(safe-area-inset-right, 0px) + 36px); bottom: calc(env(safe-area-inset-bottom, 0px) + 70px); }
+  #btnSwap { width: 58px; height: 58px; font-size: 13px; right: calc(env(safe-area-inset-right, 0px) + 150px); bottom: calc(env(safe-area-inset-bottom, 0px) + 124px); }
   #btnPause { width: 44px; height: 44px; font-size: 16px; border-radius: 10px; left: calc(env(safe-area-inset-left, 0px) + 24px); top: calc(env(safe-area-inset-top, 0px) + 14px); }
   .shopBtn { width: 62px; height: 62px; font-size: 13px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); background: rgba(120,40,0,.6); }
   #add_tamago   { right: calc(env(safe-area-inset-right, 0px) + 22px); }
@@ -45,7 +46,7 @@
   #heat_up   { left: calc(env(safe-area-inset-left, 0px) + 84px); }
 
   body:not([data-phase="street"]) #stickZone, body:not([data-phase="street"]) #stickHint,
-  body:not([data-phase="street"]) #btnAttack, body:not([data-phase="street"]) #btnJump { display: none; }
+  body:not([data-phase="street"]) #btnAttack, body:not([data-phase="street"]) #btnJump, body:not([data-phase="street"]) #btnSwap { display: none; }
   body:not([data-phase="shop"]) .shopBtn, body:not([data-phase="shop"]) .heatBtn { display: none; }
   body[data-phase="title"] #btnPause { display: none; }
 
@@ -123,6 +124,7 @@
   <div id="stickKnob"></div>
   <div class="btn" id="btnAttack">投げる</div>
   <div class="btn" id="btnJump">ジャンプ</div>
+  <div class="btn" id="btnSwap">具材</div>
   <div class="btn shopBtn" id="add_chikuwa">ちくわ</div>
   <div class="btn shopBtn" id="add_daikon">大根</div>
   <div class="btn shopBtn" id="add_konnyaku">こんにゃく</div>
@@ -188,7 +190,7 @@
 
 <div class="screen show" id="titleScreen">
   <h1>おでん要塞（仮）</h1>
-  <p style="font-size:12px;opacity:.75">試作その7（デバッグ版：短い時間でも最後まで遊べる）</p>
+  <p style="font-size:12px;opacity:.75">試作その8（デバッグ版：短い時間でも最後まで遊べる）</p>
   <p>移動時間を入力してください</p>
   <div class="tRow">
     <input id="tMin" type="number" inputmode="numeric" min="3" max="900" value="10"> <span>分</span>
