@@ -92,6 +92,8 @@
   .mat.sel1 { border-color: #fcb800; background: #7c4a10; }
   .mat.sel2 { border-color: #fc5c10; background: #a81000; }
   .mat small { opacity: .8; font-size: 11px; }
+  #sortieList .mat { min-width: 30%; padding: 10px; font-size: 15px; }
+  .mat.danger { border-color: #f87878; background: #6a1010; }
   .bp { background: rgba(0,0,0,.35); border: 2px dashed #f8d878; border-radius: 8px; padding: 6px 8px; font-size: 13px; margin-bottom: 4px; }
   .rumor { font-size: 13px; line-height: 1.5; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,.15); }
   .rumor b { color: #fcb800; }
@@ -181,6 +183,13 @@
   <div class="row"><button class="pbtn alt" id="merchBack">もどる</button></div>
 </div>
 
+<div class="panel" id="sortiePanel">
+  <h2>どこへ出撃する？</h2>
+  <div class="sub">行き先は屋台に戻るたびに変わる。</div>
+  <div class="scroll"><div class="row" id="sortieList"></div></div>
+  <div class="row"><button class="pbtn alt" id="sortieBack">もどる</button></div>
+</div>
+
 <div class="panel" id="rumorPanel">
   <h2>噂メモ</h2>
   <div class="sub">お客さんや街の人から聞いた話。全部が本当とは限らない…</div>
@@ -190,7 +199,7 @@
 
 <div class="screen show" id="titleScreen">
   <h1>おでん要塞（仮）</h1>
-  <p style="font-size:12px;opacity:.75">試作その8（デバッグ版：短い時間でも最後まで遊べる）</p>
+  <p style="font-size:12px;opacity:.75">試作その9（デバッグ版：短い時間でも最後まで遊べる）</p>
   <p>移動時間を入力してください</p>
   <div class="tRow">
     <input id="tMin" type="number" inputmode="numeric" min="3" max="900" value="10"> <span>分</span>

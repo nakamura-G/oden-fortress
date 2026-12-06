@@ -2,7 +2,7 @@
 // お昼：屋台でおでんを煮て出す → 人助けイベント → 宇宙人襲来 → 生身のおじさんがベルトスクロールで戦う
 'use strict';
 
-const VERSION = 'proto-8.1';
+const VERSION = 'proto-9';
 let W = 400; const H = 216;
 
 // ---------- パレット ----------
@@ -204,11 +204,19 @@ function ojisanStreet(pose) {
   });
 }
 
-// 宇宙人（30x50、左向き）
-function alien(pose, big) {
-  const sc = big ? 1.5 : 1;
+// 宇宙人（30x50、左向き）。種類ごとに色と大きさが違う
+const ALIEN_KINDS = {
+  g: { sc: 1, body: 'l', head: 'G', dark: 'L' },        // ふつう（殴る）
+  shield: { sc: 1, body: 'c', head: 'C', dark: 'B' },   // 盾持ち（正面の投げ物を防ぐ）
+  gun: { sc: 1, body: 'y', head: 'Y', dark: 'b' },      // 光線銃（離れて撃つ）
+  rush: { sc: 1.1, body: 'r', head: 'z', dark: 'R' },   // 突進
+  bomb: { sc: 0.8, body: 'p', head: 'V', dark: 'v' },   // 自爆
+  boss: { sc: 1.5, body: 'v', head: 'V', dark: 'q', belt: true },
+};
+function alien(pose, kind) {
+  const K = ALIEN_KINDS[kind], sc = K.sc;
   const w = Math.round(30 * sc), h = Math.round(50 * sc);
-  const body = big ? 'v' : 'l', head = big ? 'V' : 'G', dark = big ? 'q' : 'L';
+  const body = K.body, head = K.head, dark = K.dark;
   if (pose === 'down') {
     return makeSprite(h, Math.round(18 * sc), (px, disc, oval) => {
       const S = (x, y, ww, hh, c) => px(Math.round(x * sc), Math.round(y * sc), c, Math.max(1, Math.round(ww * sc)), Math.max(1, Math.round(hh * sc)));
@@ -217,18 +225,15 @@ function alien(pose, big) {
   }
   return makeSprite(w, h, (px, disc, oval) => {
     const S = (x, y, ww, hh, c) => px(Math.round(x * sc), Math.round(y * sc), c, Math.max(1, Math.round(ww * sc)), Math.max(1, Math.round(hh * sc)));
-    // 足
     const f = pose === 'walk1';
     S(f ? 9 : 10, 36, 4, 14, body); S(f ? 18 : 16, 36, 4, 14, body); S(f ? 7 : 8, 48, 6, 2, dark); S(f ? 18 : 16, 48, 6, 2, dark);
-    // 胴
     S(9, 20, 13, 17, body); S(18, 20, 4, 17, dark);
-    if (big) { S(8, 21, 15, 8, 'E'); S(10, 23, 4, 2, 'r'); }
-    // 頭
+    if (K.belt) { S(8, 21, 15, 8, 'E'); S(10, 23, 4, 2, 'r'); }
     S(4, 0, 22, 19, head); S(2, 4, 26, 10, head); S(6, 18, 18, 2, head);
     S(5, 7, 7, 6, 'k'); S(15, 7, 7, 6, 'k'); S(6, 8, 2, 2, 'w'); S(16, 8, 2, 2, 'w');
+    if (kind === 'rush') { S(4, 5, 8, 2, 'k'); S(15, 5, 8, 2, 'k'); } // 怒り眉
     S(11, 15, 6, 1, dark);
     S(13, -1, 2, 1, dark);
-    // 腕
     if (pose === 'windup') { S(18, 18, 10, 5, body); S(26, 15, 4, 5, dark); }
     else if (pose === 'punch') { S(-2, 23, 14, 5, body); S(-4, 22, 4, 7, dark); }
     else if (pose === 'hurt') { S(4, 16, 6, 4, body); S(22, 16, 6, 4, body); }
@@ -272,7 +277,7 @@ function buildSprites() {
   for (const p of ['idle', 'serve', 'happy', 'worry']) SPR['ojiShop_' + p] = ojisanShop(p);
   for (const p of ['stand', 'walk0', 'walk1', 'throw1', 'throw2', 'fin', 'hurt', 'jump']) SPR['oji_' + p] = ojisanStreet(p);
   for (const id in PEOPLE) { SPR['p_' + id + '_sit'] = person(id, 'sit'); SPR['p_' + id + '_0'] = person(id, 'stand', 0); SPR['p_' + id + '_1'] = person(id, 'stand', 1); }
-  for (const p of ['walk0', 'walk1', 'windup', 'punch', 'hurt', 'down']) { SPR['al_' + p] = alien(p, false); SPR['boss_' + p] = alien(p, true); }
+  for (const p of ['walk0', 'walk1', 'windup', 'punch', 'hurt', 'down']) for (const k in ALIEN_KINDS) SPR['al_' + k + '_' + p] = alien(p, k);
   for (const t of INGR) for (let s = 0; s < 3; s++) SPR['ing_' + t + s] = ingredient(t, s);
   SPR.chikuwa = makeSprite(15, 6, (px) => { px(0, 0, 'Y', 15, 6); px(2, 0, 'b', 3, 6); px(7, 0, 'b', 3, 6); px(12, 0, 'b', 2, 6); px(0, 1, 'h', 1, 4); px(14, 1, 'h', 1, 4); px(0, 2, 'k', 1, 2); });
   SPR.bigChikuwa = makeSprite(40, 16, (px) => { px(0, 1, 'Y', 40, 14); px(1, 0, 'Y', 38, 16); for (let i = 3; i < 38; i += 7) px(i, 0, 'b', 4, 16); px(0, 4, 'h', 2, 8); px(38, 4, 'h', 2, 8); px(0, 6, 'k', 1, 4); });
@@ -290,6 +295,11 @@ function buildSprites() {
     px(10, 0, 'c', 10, 6); px(9, 2, 'c', 12, 4); px(12, 1, 'w', 3, 2);
     px(2, 6, 'E', 26, 2); px(0, 8, 'E', 30, 3); px(4, 11, 'e', 22, 2); px(9, 13, 'd', 12, 2);
     for (let i = 0; i < 6; i++) px(2 + i * 5, 9, i % 2 ? 'y' : 'r', 3, 1);
+  });
+  SPR.ufoRed = makeSprite(30, 15, (px) => {
+    px(10, 0, 'z', 10, 6); px(9, 2, 'z', 12, 4); px(12, 1, 'w', 3, 2);
+    px(2, 6, 'r', 26, 2); px(0, 8, 'r', 30, 3); px(4, 11, 'R', 22, 2); px(9, 13, 'd', 12, 2);
+    for (let i = 0; i < 6; i++) px(2 + i * 5, 9, i % 2 ? 'y' : 'w', 3, 1);
   });
   SPR.ufoBig = makeSprite(84, 42, (px) => {
     px(28, 0, 'c', 28, 15); px(24, 4, 'c', 36, 11); px(32, 3, 'w', 8, 3);
@@ -439,6 +449,10 @@ const SE = {
   success: () => { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.15), i * 110)); },
   fail: () => { beep(300, 0.2, 'triangle', 0.08, -200); setTimeout(() => beep(150, 0.3, 'triangle', 0.08, -80), 200); },
   roar: () => { noise(0.9, 0.14); beep(80, 0.9, 'sawtooth', 0.07, -30); },
+  clank: () => { beep(1500, 0.04, 'square', 0.04); beep(1900, 0.06, 'triangle', 0.04, -400); },
+  laser: () => beep(1200, 0.18, 'sawtooth', 0.035, -900),
+  dash: () => noise(0.25, 0.08),
+  tick: () => beep(1800, 0.02, 'square', 0.03),
 };
 
 // =====================================================================
@@ -496,10 +510,25 @@ function newRun(Tmin) {
     T, start: now(), skew: 0, shopEnd, helpAt: Math.min(shopEnd * 0.4, 12000), /* デバッグ用：人助けは早めに */ kaijuAt, kaijuStarted: false, kaijuDead: false,
     props, liar, known: {}, mats: {}, built: [], fails: 0, dmgBonus: 0, rumors: [],
     money: 0, lv: 1, exp: 0, stock: [], partOffer: null, helped: [], assistUsed: false, stages: 0, expectedStages,
+    bpKnown: 1, partLv: {}, kaiju: null, sortieOpts: [],
   };
 }
 function isBuilt(id) { return run.built.includes(id); }
-function nextBlueprint() { return BLUEPRINTS.find((b) => !isBuilt(b.id)); }
+// 設計図は最初の1枚（タイヤ）だけ持っている。残りは宇宙人の親玉が持ってくる（飛行時間に合わせて少しずつ）
+function knownBlueprints() { return BLUEPRINTS.slice(0, run.bpKnown); }
+function nextBlueprint() { return knownBlueprints().find((b) => !isBuilt(b.id)); }
+function bpTime(i) { return run.shopEnd + (run.kaijuAt - run.shopEnd) * i / 5; }
+function tryBlueprintDrop(x, y) {
+  if (run.bpKnown >= BLUEPRINTS.length || elapsed() < bpTime(run.bpKnown)) return;
+  const bp = BLUEPRINTS[run.bpKnown]; run.bpKnown++;
+  SE.success(); showToast('設計図「' + bp.name + '」を手に入れた！', 2200);
+  floaters.push({ text: '設計図 GET!', x, y: y - 40, life: 90, col: 'y' });
+}
+function buildPart(id) { if (!isBuilt(id)) run.built.push(id); run.partLv[id] = run.partLv[id] || 1; }
+function partLv(id) { return isBuilt(id) ? (run.partLv[id] || 1) : 0; }
+function partExtra() { return run.built.reduce((a, id) => a + partLv(id) - 1, 0); }
+// 攻撃力の倍率：レベル・失敗作・部品の強化で少しずつ上がる
+function power() { return (1 + 0.07 * (run.lv - 1)) * (1 + 0.1 * run.dmgBonus) * (1 + 0.05 * partExtra()); }
 function addMat(id, n = 1) { run.mats[id] = (run.mats[id] || 0) + n; }
 
 // 噂をひとつ作る
@@ -811,19 +840,23 @@ function enterBase() {
   setPhase('base'); closePanels(); resetInputs();
   shop.ojiPose = 'idle'; shop.seats = []; shop.event = null;
   // 避難していた常連から噂を聞く
-  rollMerchant();
+  rollMerchant(); rollSortie();
   if (run.stages > 0) { const src = pick(['salary', 'obachan', 'student']); const r = makeRumor(src); showToast('噂：' + SOURCE_NAME[src] + '「' + r.line + '」', 3400); }
   openBaseMenu();
 }
-function closePanels() { for (const id of ['basePanel', 'synthPanel', 'rumorPanel', 'merchantPanel']) $(id).classList.remove('show'); }
+function closePanels() { for (const id of ['basePanel', 'synthPanel', 'rumorPanel', 'merchantPanel', 'sortiePanel']) $(id).classList.remove('show'); }
 function bpHtml(bp) {
-  if (!bp) return '<div class="bp">屋台は最強の要塞になった！</div>';
+  if (!bp && run.bpKnown < BLUEPRINTS.length) {
+    const left = Math.max(0, bpTime(run.bpKnown) - elapsed());
+    return '<div class="bp">次の設計図はまだない。<br>宇宙人の親玉が持っているらしい' + (left > 0 ? '（あと約' + Math.ceil(left / 60000) + '分で持ってきそう）' : '（今なら倒せば手に入る！）') + '<br><small>それまでは、作った部品を同じ組み合わせで強化できる（最大Lv3）</small></div>';
+  }
+  if (!bp) return '<div class="bp">設計図はすべて完成！<br><small>作った部品を同じ組み合わせで強化できる（最大Lv3）</small></div>';
   return '<div class="bp">次の設計図：<b>' + bp.name + '</b><br>必要な性質：<b>' + bp.need.join('</b> ＋ <b>') + '</b><br><small>' + bp.desc + '</small></div>';
 }
 function openBaseMenu() {
   closePanels(); $('basePanel').classList.add('show');
   const lv = run.built.length;
-  $('baseInfo').innerHTML = '屋台の進化：' + (lv ? run.built.map((id) => BLUEPRINTS.find((b) => b.id === id).name).join('・') : 'まだただの屋台') + '<br>所持金 ¥' + run.money + '　Lv' + run.lv + '（次まで経験値 ' + (needExp(run.lv) - run.exp) + '）　体力は全回復した';
+  $('baseInfo').innerHTML = '屋台の進化：' + (lv ? run.built.map((id) => BLUEPRINTS.find((b) => b.id === id).name + 'Lv' + partLv(id)).join('・') : 'まだただの屋台') + (run.kaiju && !run.kaijuDead ? '<br><b style="color:#f87878">怪獣が暴れている！（残り体力 ' + Math.ceil(100 * run.kaiju.hp / run.kaiju.maxHp) + '%）</b>' : '') + '<br>所持金 ¥' + run.money + '　Lv' + run.lv + '（次まで経験値 ' + (needExp(run.lv) - run.exp) + '）　体力は全回復した';
   $('baseBp').innerHTML = bpHtml(nextBlueprint()) + (debugAnswers && nextBlueprint() ? '<div class="bp" style="border-color:#3cbcfc">【答え】' + nextBlueprint().need.map((p) => p + '＝' + Object.keys(MATS).filter((k) => run.props[k] === p).map((k) => MATS[k].name).join('・')).join('　') + '</div>' : '');
   const mats = Object.keys(run.mats).filter((k) => run.mats[k] > 0).map((k) => MATS[k].name + '×' + run.mats[k]);
   $('baseMats').textContent = '素材：' + (mats.length ? mats.join('、') : 'なし（宇宙人を倒すと手に入る）');
@@ -858,15 +891,38 @@ function renderMatList() {
   $('synthSel').textContent = '選択：' + (synthSel.length ? synthSel.map((k) => MATS[k].name).join(' ＋ ') : 'なし') + (cost ? '（¥' + cost + '）' : '');
   $('doSynth').disabled = synthSel.length !== 2 || cost > run.money;
 }
+const UPGRADE_BASE = [0, 3, 5]; // Lv1→2 は各3個、Lv2→3 は各5個（長い移動ほど多く必要）
+const upgradeNeed = (lv) => UPGRADE_BASE[lv] * Math.max(1, Math.min(5, Math.round(run.expectedStages / 15)));
 function doSynth() {
   if (synthSel.length !== 2) return;
   const [a, b] = synthSel;
-  for (const k of synthSel) { if (MATS[k].oden) run.money -= 100; else run.mats[k]--; }
   const pa = run.props[a], pb = run.props[b];
-  const hit = BLUEPRINTS.find((bp) => !isBuilt(bp.id) && ((bp.need[0] === pa && bp.need[1] === pb) || (bp.need[0] === pb && bp.need[1] === pa)));
+  const match = (bp) => (bp.need[0] === pa && bp.need[1] === pb) || (bp.need[0] === pb && bp.need[1] === pa);
+  // 作った部品と同じ組み合わせなら強化
+  const up = BLUEPRINTS.find((bp) => isBuilt(bp.id) && match(bp));
+  if (up) {
+    const lv = partLv(up.id);
+    if (lv >= 3) { closePanels(); openDialog('おじさん', ['「' + up.name + '」はもう最大まで強化してある。'], null, openSynth); return; }
+    const n = upgradeNeed(lv), need = {};
+    for (const k of synthSel) need[k] = (need[k] || 0) + n;
+    const short = Object.keys(need).filter((k) => !MATS[k].oden && (run.mats[k] || 0) < need[k]);
+    const yen = Object.keys(need).filter((k) => MATS[k].oden).reduce((t, k) => t + need[k] * 100, 0);
+    if (short.length || yen > run.money) {
+      closePanels();
+      openDialog('おじさん', ['この組み合わせは「' + up.name + '」の強化に使えそうだ。', 'でも強化には、' + Object.keys(need).map((k) => MATS[k].name + 'が' + need[k] + '個').join('、') + '必要だ。'], null, openSynth);
+      return;
+    }
+    for (const k in need) { if (MATS[k].oden) run.money -= need[k] * 100; else run.mats[k] -= need[k]; }
+    run.partLv[up.id] = lv + 1; synthSel = []; SE.success(); shake = 14;
+    closePanels();
+    openDialog('おじさん', ['よし、「' + up.name + '」が Lv' + (lv + 1) + ' になった！', '屋台がまた少し強くなったぞ。'], null, openBaseMenu);
+    return;
+  }
+  for (const k of synthSel) { if (MATS[k].oden) run.money -= 100; else run.mats[k]--; }
+  const hit = knownBlueprints().find((bp) => !isBuilt(bp.id) && match(bp));
   synthSel = [];
   if (hit) {
-    run.built.push(hit.id); run.known[a] = true; run.known[b] = true; SE.success(); shake = 20;
+    buildPart(hit.id); run.known[a] = true; run.known[b] = true; SE.success(); shake = 20;
     for (let i = 0; i < 40; i++) particles.push({ x: STALL_X + 150 + rand(-120, 120), y: rand(40, 180), vx: rand(-2, 2), vy: rand(-3, 0), life: 50, col: pick(['y', 'w', 'o']) });
     closePanels();
     openDialog('おじさん', ['よし……できた！「' + hit.name + '」だ！', hit.desc + '。', '屋台が強くなったぞ！'], null, openBaseMenu);
@@ -889,13 +945,15 @@ function openRumors() {
 // =====================================================================
 const LANE_TOP = 150, LANE_BOT = 208;
 let st = null;
-const diff = () => 1 + frac() * 1.3;
+// 世界の危なさ：時間とともに上がり、おじさんのレベルにも少しついてくる（強くなっても楽になりすぎない）
+const diff = () => (1 + frac() * 1.3) * (1 + 0.04 * ((run ? run.lv : 1) - 1));
+const dmgUp = () => Math.floor(run.lv / 9); // 敵の攻撃もレベル9ごとに1ずつ痛くなる
 
 function playerStats() {
   const cart = isBuilt('tire');
   return {
-    cart, maxHp: (cart ? 8 : 6) + (isBuilt('armor') ? 4 : 0) + (run.lv - 1),
-    speed: (cart ? 1.7 : 1.9) * (isBuilt('engine') ? 1.4 : 1), armor: isBuilt('armor'),
+    cart, maxHp: (cart ? 8 : 6) + 2 * Math.max(0, partLv('tire') - 1) + (isBuilt('armor') ? 3 + partLv('armor') : 0) + Math.floor((run.lv - 1) / 2),
+    speed: (cart ? 1.7 : 1.9) * (isBuilt('engine') ? 1.3 + 0.1 * partLv('engine') : 1), armor: isBuilt('armor') ? 0.25 + 0.1 * partLv('armor') : 0,
     dash: isBuilt('engine'), hover: isBuilt('wing'), missile: isBuilt('missile'),
   };
 }
@@ -903,18 +961,47 @@ function newPlayer() {
   const ps = playerStats();
   return { x: 140, y: 182, z: 0, vz: 0, face: 1, hp: ps.maxHp, maxHp: ps.maxHp, inv: 0, atkT: 0, step: 0, window: 0, buffered: false, pose: 'stand', walkT: 0, hurtT: 0, dashT: 0, ps, weapon: (st && st.p && st.p.weapon) || 0 };
 }
-function startStage(kaiju) {
-  if (!kaiju && isBuilt('wing')) { startSpace(); return; }
+// 出撃先（拠点に戻るたびに2〜3か所から選ぶ）
+const SORTIES = {
+  shoten: { name: '商店街', desc: 'ふつうの戦い' },
+  eki: { name: '駅前ロータリー', desc: '敵が多いが、素材がよく落ちる', extra: 2, dropMul: 1.7, tint: 'rgba(255,120,30,.16)' },
+  roji: { name: '裏路地', desc: '親玉が強いが、お金と経験値が多い', bossMul: 1.5, moneyMul: 2, expMul: 1.3, tint: 'rgba(20,0,70,.38)' },
+  space: { name: '宇宙', desc: '母艦を叩く。経験値が多い', space: true, expMul: 1.3 },
+};
+function rollSortie() {
+  const ground = shuffle(['shoten', 'eki', 'roji']).slice(0, 2);
+  run.sortieOpts = (isBuilt('wing') ? ['space'] : []).concat(ground);
+}
+function openSortie() {
+  closePanels(); $('sortiePanel').classList.add('show');
+  const box = $('sortieList'); box.innerHTML = '';
+  const add = (label, sub, fn, danger) => { const b = document.createElement('button'); b.className = 'mat' + (danger ? ' danger' : ''); b.innerHTML = label + '<br><small>' + sub + '</small>'; b.onclick = fn; box.appendChild(b); };
+  if (run.kaiju && !run.kaijuDead) add('怪獣に挑む', '残り体力 ' + Math.ceil(100 * run.kaiju.hp / run.kaiju.maxHp) + '%。着陸までに倒せ！', () => goSortie(null, true), true);
+  for (const id of run.sortieOpts) add(SORTIES[id].name, SORTIES[id].desc, () => goSortie(id, false));
+}
+function goSortie(id, kaiju) { closePanels(); $('fade').style.opacity = 1; setTimeout(() => { startStage(kaiju, id); $('fade').style.opacity = 0; }, 400); }
+function curMod() { return (st && st.mod) || SORTIES.shoten; }
+const BOSS_NAMES = { brute: '宇宙人の親玉', guard: '盾の親玉', gunner: '光線銃の親玉' };
+function startStage(kaiju, modId) {
+  const mod = SORTIES[modId || 'shoten'];
+  if (!kaiju && mod.space) { startSpace(mod); return; }
   setPhase('street'); closePanels(); resetInputs();
-  const zones = kaiju ? [{ x: 0, waves: [] }] : [{ x: 0, waves: [waveFor(0)] }, { x: 520, waves: [waveFor(1), ['boss', 'g']] }];
-  st = { p: newPlayer(), fx: [], walls: [], enemies: [], shots: [], drops: [], camX: 0, zones, zone: 0, wave: -1, locked: true, camLock: 0, spawnQ: [], combo: 0, comboT: 0, goT: 0, cleared: false, finText: 0, kaiju: null, helpers: [], hazards: [] };
+  const bossPool = ['brute'].concat(run.stages >= 2 ? ['guard'] : [], run.stages >= 3 ? ['gunner'] : []);
+  st = { p: newPlayer(), mod, fx: [], walls: [], enemies: [], shots: [], drops: [], camX: 0, zones: [], zone: 0, wave: -1, locked: true, camLock: 0, spawnQ: [], combo: 0, comboT: 0, goT: 0, cleared: false, finText: 0, kaiju: null, helpers: [], hazards: [], mats0: { ...run.mats }, bossType: pick(bossPool) };
+  st.zones = kaiju ? [{ x: 0, waves: [] }] : [{ x: 0, waves: [waveFor(0)] }, { x: 520, waves: [waveFor(1), ['boss', 'g']] }];
   $('btnAttack').textContent = (isBuilt('tire') && isBuilt('wing')) ? '撃つ' : '投げる';
   if (kaiju) startKaiju();
-  else { startZone(0); showToast(playerStats().cart ? (playerStats().hover ? '空飛ぶ屋台、出撃！' : '屋台で出撃だ！') : 'おでんの具で追い払え！', 1500); }
+  else { startZone(0); showToast(mod.name + '：' + (playerStats().cart ? (playerStats().hover ? '空飛ぶ屋台、出撃！' : '屋台で出撃だ！') : 'おでんの具で追い払え！'), 1500); }
 }
+// 敵の組み合わせは毎回ランダム。進むほど種類が増える
 function waveFor(i) {
-  const n = 2 + Math.min(4, Math.floor(diff() + i * 0.6));
-  return new Array(n).fill('g');
+  const n = run.stages === 0 ? 3 - i : 3 + Math.min(4, Math.floor(diff() * 1.2 + i * 0.7)) + (curMod().extra || 0); // 最初の出撃は少なめ
+  const s = run.stages, pool = ['g', 'g', 'g'];
+  if (s >= 1) pool.push('bomb', 'shield');
+  if (s >= 2) pool.push('gun');
+  if (s >= 3) pool.push('rush');
+  if (frac() > 0.25) pool.push('shield', 'gun', 'rush', 'bomb');
+  return Array.from({ length: n }, () => pick(pool));
 }
 function startZone(i) { st.zone = i; st.wave = -1; st.locked = true; st.camLock = st.zones[i].x; nextWave(); }
 function nextWave() {
@@ -938,14 +1025,18 @@ function stageClear() {
   showToast('撃退！素材を持って屋台に戻ろう', 1800);
   setTimeout(() => { if (phase === 'street' && st && st.cleared && !st.kaiju) { $('fade').style.opacity = 1; setTimeout(() => { if (phase === 'street') enterBase(); $('fade').style.opacity = 0; }, 500); } }, 1800);
 }
+const EN = { g: { hp: 4, exp: 10, money: 30 }, shield: { hp: 5, exp: 14, money: 40 }, gun: { hp: 3, exp: 12, money: 40 }, rush: { hp: 5, exp: 14, money: 40 }, bomb: { hp: 2, exp: 6, money: 20 } };
 function spawnEnemy(type) {
-  const fromLeft = Math.random() < 0.3 && st.zone > 0;
+  const fromLeft = Math.random() < 0.3 && (st.zone > 0 || st.kaiju);
   const x = fromLeft ? st.camX - 30 : st.camX + W + 30;
   const y = LANE_TOP + 8 + Math.random() * (LANE_BOT - LANE_TOP - 16);
   const big = type === 'boss';
-  const hp = Math.round((big ? 26 : 4) * diff());
-  st.enemies.push({ type, big, x, y, z: 0, vx: 0, hp, maxHp: hp, state: 'walk', t: 0, cd: 40, face: -1, armor: 0, flash: 0 });
-  if (big) showToast('中ボス：宇宙人の親玉だ！', 1400);
+  const firstBoss = big && run.stages === 0;
+  const hp = Math.round((big ? (firstBoss ? 18 : 26 * (curMod().bossMul || 1)) : EN[type].hp) * diff());
+  const e = { type, big, btype: big ? st.bossType : null, x, y, z: 0, vx: 0, hp, maxHp: hp, state: 'walk', t: 0, cd: 40, face: -1, armor: 0, flash: 0, dmg: big ? (firstBoss ? 1 : 2) : 1 };
+  if (type === 'shield' || e.btype === 'guard') e.guard = true;
+  st.enemies.push(e);
+  if (big) showToast('中ボス：' + BOSS_NAMES[e.btype] + 'だ！', 1400);
 }
 
 function streetUpdate() {
@@ -974,7 +1065,7 @@ function streetUpdate() {
   input.jumpPressed = false;
   if (p.z > 0 || p.vz > 0) { p.z += p.vz; p.vz -= (ps.hover && input.jump && p.vz < 0) ? 0.06 : 0.3; if (p.z <= 0) { p.z = 0; p.vz = 0; } }
   // ダッシュ体当たり
-  if (p.dashT > 0) for (const e of st.enemies) if (e.state !== 'down' && e.state !== 'dead' && Math.abs(e.y - p.y) < 14 && Math.abs(e.x - p.x) < half + 10 && !e.dashHit) { e.dashHit = true; hitEnemy(e, { dmg: 2, face: p.face, kind: 'big', knock: true }); }
+  if (p.dashT > 0) for (const e of st.enemies) if (e.state !== 'down' && e.state !== 'dead' && Math.abs(e.y - p.y) < 14 && Math.abs(e.x - p.x) < half + 10 && !e.dashHit) { e.dashHit = true; hitEnemy(e, { dmg: (1 + partLv('engine')) * power(), face: p.face, kind: 'big', knock: true }); }
   if (p.dashT === 0) for (const e of st.enemies) e.dashHit = false;
 
   // 3連撃
@@ -1002,7 +1093,7 @@ function streetUpdate() {
 
   if (input.swapPressed) swapWeapon();
   input.swapPressed = false;
-  updateShots(); updateWeaponFx(); updateEnemies(); updateDrops();
+  updateShots(); updateWeaponFx(); updateEnemies(); updateDrops(); updateHazards();
   if (st.kaiju) updateKaiju();
   updateHelpers();
 
@@ -1025,26 +1116,26 @@ function doAttack(step) {
   const mz = fly ? 40 : ps.cart ? 44 : 30, ox = fly ? 72 : ps.cart ? 40 : 14;
   if (fly) { p.muzzle = 8; SE.fire(); }
   const base = { x: p.x + f * ox, y: p.y, z: p.z + mz, face: f, ox };
-  const bonus = run.dmgBonus + lvBonus();
+  const bonus = power();
   const wid = WEAPON_IDS[p.weapon || 0];
   if (wid !== 'chikuwa') { doAttackOther(step, wid, base, f, bonus); return; }
   if (step === 1) {
     p.atkT = 12; SE.throw1();
-    st.shots.push({ ...base, kind: 'chikuwa', vx: f * 6.5, dmg: 1 + bonus, life: 50, hit: new Set(), lane: ps.cart ? 12 : 9 });
+    st.shots.push({ ...base, kind: 'chikuwa', vx: f * 6.5, dmg: 1 * bonus, life: 50, hit: new Set(), lane: ps.cart ? 12 : 9 });
   } else if (step === 2) {
     p.atkT = 14; SE.throw1(); setTimeout(() => SE.throw1(), 60);
-    st.shots.push({ ...base, y: p.y - 7, kind: 'chikuwa', vx: f * 6.5, dmg: 1 + bonus, life: 50, hit: new Set(), lane: 10 });
-    st.shots.push({ ...base, y: p.y + 7, kind: 'chikuwa', vx: f * 6.5, dmg: 1 + bonus, life: 50, hit: new Set(), lane: 10, delay: 4 });
+    st.shots.push({ ...base, y: p.y - 7, kind: 'chikuwa', vx: f * 6.5, dmg: 1 * bonus, life: 50, hit: new Set(), lane: 10 });
+    st.shots.push({ ...base, y: p.y + 7, kind: 'chikuwa', vx: f * 6.5, dmg: 1 * bonus, life: 50, hit: new Set(), lane: 10, delay: 4 });
   } else if (ps.missile) {
     p.atkT = 30; SE.throw3(); shake = 6; st.finText = 70;
-    for (let k = 0; k < 3; k++) st.shots.push({ ...base, kind: 'missile', vx: f * 2, vz: 3 - k, dmg: 3 + bonus, life: 120, hit: new Set(), lane: 14, delay: 6 + k * 6, homing: true, vy: 0 });
+    for (let k = 0; k < 2 + partLv('missile'); k++) st.shots.push({ ...base, kind: 'missile', vx: f * 2, vz: 3 - k, dmg: 3 * bonus, life: 120, hit: new Set(), lane: 14, delay: 6 + k * 6, homing: true, vy: 0 });
   } else {
     p.atkT = 34; SE.throw3(); shake = 8; st.finText = 70;
-    st.shots.push({ ...base, kind: 'big', vx: f * 4.6, dmg: 3 + bonus, life: 70, hit: new Set(), lane: 16, pierce: true, knock: true, delay: 10, rot: 0 });
+    st.shots.push({ ...base, kind: 'big', vx: f * 4.6, dmg: 3 * bonus, life: 70, hit: new Set(), lane: 16, pierce: true, knock: true, delay: 10, rot: 0 });
   }
 }
 function targets() {
-  const list = st.enemies.filter((e) => e.state !== 'down' && e.state !== 'dead');
+  const list = st.enemies.filter((e) => e.state !== 'down' && e.state !== 'dead' && !e.dead);
   if (st.kaiju && st.kaiju.hp > 0) list.push(st.kaiju);
   return list;
 }
@@ -1071,7 +1162,9 @@ function updateShots() {
       const lane = s.lane + (e.isKaiju ? 22 : 0);
       if (Math.abs(e.y - s.y) < lane && Math.abs(e.x - s.x) < ew + (s.kind === 'big' ? 18 : 6)) {
         if (s.kind === 'konnyaku' && s.z > 26) continue;
-        s.hit.add(e); hitEnemy(e, s);
+        s.hit.add(e);
+        if (shieldBlocks(e, s)) { s.life = 0; continue; }
+        hitEnemy(e, s);
         if (!s.pierce || (s.maxHits && s.hit.size >= s.maxHits)) s.life = 0;
       }
     }
@@ -1079,27 +1172,54 @@ function updateShots() {
   }
   st.shots = st.shots.filter((s) => s.life > 0);
 }
+// 盾持ち：正面から飛んでくる、ちくわ・大根は防ぐ（大ちくわは盾を壊す）。上から来る物（たまご・こんにゃく・ミサイル）は防げない
+function shieldBlocks(e, s) {
+  if (!e.guard || e.shieldBroken || e.state === 'down' || !(s.kind === 'chikuwa' || s.kind === 'daikon' || s.kind === 'big')) return false;
+  if (Math.sign(s.vx) !== -e.face) return false;
+  if (s.kind === 'big') { e.shieldBroken = true; floaters.push({ text: '盾を壊した！', x: e.x - st.camX, y: e.y - 60, life: 60, col: 'y' }); SE.clank(); return false; }
+  SE.clank(); hitstop = Math.max(hitstop, 2);
+  for (let i = 0; i < 6; i++) particles.push({ x: e.x + e.face * 12, y: e.y - 26, vx: rand(-1.5, 1.5) - Math.sign(s.vx), vy: rand(-2, 0), life: 14, col: 'E', world: true });
+  if (!e.blockMsg) { e.blockMsg = true; floaters.push({ text: '盾で防がれた！', x: e.x - st.camX, y: e.y - 60, life: 60, col: 'c' }); }
+  return true;
+}
+let hitstop = 0;
 function hitEnemy(e, s) {
   e.hp -= s.dmg; e.flash = 6;
   st.combo++; st.comboT = 100;
   const big = s.kind === 'big' || s.kind === 'missile';
   big ? SE.bigHit() : SE.hit();
+  hitstop = Math.min(6, Math.max(hitstop, big ? 4 : 2) + (e.hp <= 0 ? 1 : 0));
   for (let i = 0; i < (big ? 14 : 6); i++) particles.push({ x: e.x, y: e.y - 30, vx: rand(-2, 2), vy: rand(-2.7, 0.3), life: 18, col: big ? 'y' : 'w', world: true });
-  if (e.isKaiju) { if (e.hp <= 0) kaijuDefeated(); return; }
+  if (e.isKaiju) { if (e.hp <= 0) kaijuDefeated(); else checkRage(e); return; }
+  if (e.state === 'dead' || e.dead) return;
   if (e.hp <= 0) {
     e.state = 'down'; e.t = 0; e.vx = s.face * 3.5; e.dead = true; dropMaterial(e);
-    gainMoney(e.big ? 300 : 30, e.x - st.camX, e.y - 20); addExp(e.big ? 60 : 10);
-    if (e.big) dropMaterial(e);
+    const en = e.big ? { exp: 60, money: 300 } : EN[e.type];
+    gainMoney(en.money, e.x - st.camX, e.y - 20); addExp(en.exp);
+    if (e.big) { dropMaterial(e); tryBlueprintDrop(e.x - st.camX, e.y); }
+    if (e.type === 'bomb') bombExplode(e, false);
     return;
   }
+  if (e.state === 'charge') return; // 突進中は止まらない
   if (e.big) { if (big || ++e.armor >= 4) { e.armor = 0; e.state = 'hurt'; e.t = 0; e.vx = s.face * 1; } return; }
+  if (e.state === 'fuse') return;  // 導火線に火がついた自爆宇宙人はひるまない
   if (big || s.knock) { e.state = 'down'; e.t = 0; e.vx = s.face * 3.5; return; }
   e.state = 'hurt'; e.t = 0; e.vx = s.face * 1.6;
 }
+function bombExplode(e, toPlayer) {
+  if (e.exploded) return; e.exploded = true;
+  e.hp = 0; e.dead = true; e.state = 'dead'; e.t = 0;
+  const r = 40;
+  for (let i = 0; i < 30; i++) { const a = Math.random() * 6.3, sp = rand(1, 4.5); particles.push({ x: e.x, y: e.y - 14, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, life: rand(16, 30), col: pick(['y', 'o', 'r', 'w']), world: true }); }
+  SE.bigHit(); shake = Math.max(shake, 12); hitstop = Math.max(hitstop, 4);
+  const p = st.p;
+  if (toPlayer && p.z < 20 && Math.hypot(p.x - e.x, (p.y - e.y) * 2) < r + (p.ps.cart ? 34 : 0)) hurtPlayer(e.x, 2);
+  for (const o of targets()) if (o !== e && Math.hypot((o.isKaiju ? Math.max(o.x - 40, Math.min(e.x, o.x + 40)) : o.x) - e.x, (o.y - e.y) * 2) < r + (o.isKaiju ? 20 : 0)) hitEnemy(o, { dmg: 3 * power(), face: o.x > e.x ? 1 : -1, kind: 'big', knock: true });
+}
 function dropMaterial(e) {
-  const ids = Object.keys(MATS).filter((k) => MATS[k].alien);
-  st.drops.push({ id: pick(ids), x: e.x, y: e.y, t: 0 });
-  if (Math.random() < 0.25) st.drops.push({ id: pick(ids), x: e.x + 10, y: e.y + 4, t: 0 });
+  const ids = Object.keys(MATS).filter((k) => MATS[k].alien), m = curMod().dropMul || 1;
+  if (Math.random() < 0.7 * m) st.drops.push({ id: pick(ids), x: e.x, y: e.y, t: 0 });
+  if (Math.random() < 0.15 * m) st.drops.push({ id: pick(ids), x: e.x + 10, y: e.y + 4, t: 0 });
 }
 function updateDrops() {
   const p = st.p, half = p.ps.cart ? 50 : 18;
@@ -1111,49 +1231,124 @@ function updateDrops() {
 }
 function updateEnemies() {
   const p = st.p, half = p.ps.cart ? 46 : 0;
+  const spdMul = Math.min(1.4, 0.8 + frac() * 0.6);
   for (const e of st.enemies) {
     e.t++; if (e.flash) e.flash--;
-    const reach = (e.big ? 44 : 30) + half; let spd = (e.big ? 0.6 : 0.95) * Math.min(1.4, 0.8 + frac() * 0.6);
+    let spd = (e.big ? 0.6 : e.type === 'bomb' ? 1.35 : e.type === 'shield' ? 0.8 : 0.95) * spdMul;
     if (e.slow > 0) { e.slow--; spd *= 0.4; }
-    if (e.state === 'walk') {
-      const side = e.x > p.x ? 1 : -1;
-      const tx = p.x + side * reach, ty = p.y;
-      const dx = tx - e.x, dy = ty - e.y;
-      e.x += Math.sign(dx) * Math.min(Math.abs(dx), spd);
-      e.y += Math.sign(dy) * Math.min(Math.abs(dy), spd * 0.7);
-      e.face = p.x < e.x ? -1 : 1;
-      for (const o of st.enemies) if (o !== e && o.state !== 'dead' && Math.abs(o.x - e.x) < 14 && Math.abs(o.y - e.y) < 6) e.y += e.y < o.y ? -0.6 : 0.6;
-      e.y = Math.max(LANE_TOP, Math.min(LANE_BOT, e.y));
-      if (e.cd > 0) e.cd--;
-      if (Math.abs(dx) < 6 && Math.abs(dy) < 5 && e.cd === 0) { e.state = 'windup'; e.t = 0; }
-    } else if (e.state === 'windup') { if (e.t > (e.big ? 28 : 20)) { e.state = 'punch'; e.t = 0; } }
-    else if (e.state === 'punch') {
-      if (e.t === 2 && !wallBlocks(e) && p.z < 12 && Math.abs(p.y - e.y) < (p.ps.cart ? 14 : 9) + (e.big ? 4 : 0) && Math.abs(p.x - e.x) < reach + 8 && Math.sign(p.x - e.x) === e.face) hurtPlayer(e.x, e.big ? 2 : 1);
-      if (e.t > 10) { e.state = 'walk'; e.t = 0; e.cd = 60 + Math.floor(Math.random() * 40); }
-    } else if (e.state === 'hurt') { e.x += e.vx; e.vx *= 0.8; if (e.t > 14) { e.state = 'walk'; e.cd = 20; } }
-    else if (e.state === 'down') {
-      e.x += e.vx; e.vx *= 0.9;
-      if (e.t > (e.dead ? 30 : 50)) { if (e.dead) { e.state = 'dead'; e.t = 0; } else { e.state = 'walk'; e.cd = 40; } }
-    }
+    if (e.state === 'dead') continue;
+    if (e.state === 'hurt') { e.x += e.vx; e.vx *= 0.8; if (e.t > 14) { e.state = 'walk'; e.cd = Math.max(e.cd, 20); } continue; }
+    if (e.state === 'down') { e.x += e.vx; e.vx *= 0.9; if (e.t > (e.dead ? 30 : 50)) { if (e.dead) { e.state = 'dead'; e.t = 0; } else { e.state = 'walk'; e.cd = 40; } } continue; }
+    if (e.type === 'gun' || e.btype === 'gunner') updateGunner(e, spd);
+    else if (e.type === 'rush') updateRusher(e, spd);
+    else if (e.type === 'bomb') updateBomber(e, spd);
+    else updateBrawler(e, spd, half);
+    if (e.state === 'walk') for (const o of st.enemies) if (o !== e && o.state !== 'dead' && Math.abs(o.x - e.x) < 14 && Math.abs(o.y - e.y) < 6) e.y += e.y < o.y ? -0.6 : 0.6;
+    e.y = Math.max(LANE_TOP, Math.min(LANE_BOT, e.y));
   }
   st.enemies = st.enemies.filter((e) => !(e.state === 'dead' && e.t > 30));
   if (st.locked && !st.kaiju && st.spawnQ.length === 0 && st.enemies.length === 0) nextWave();
 }
+// 殴ってくる（ふつう・盾持ち・親玉）
+function updateBrawler(e, spd, half) {
+  const p = st.p, reach = (e.big ? 44 : 30) + half;
+  if (e.state === 'walk') {
+    // 画面の外からは殴らない（はみ出す側にしか立てないなら、反対側に回りこむ）
+    let side = e.x > p.x ? 1 : -1;
+    const inView = (x) => x > st.camX + 14 && x < st.camX + W - 14;
+    if (!inView(p.x + side * reach) && inView(p.x - side * reach)) side = -side;
+    const dx = p.x + side * reach - e.x, dy = p.y - e.y;
+    e.x += Math.sign(dx) * Math.min(Math.abs(dx), spd);
+    e.y += Math.sign(dy) * Math.min(Math.abs(dy), spd * 0.7);
+    e.face = p.x < e.x ? -1 : 1;
+    if (e.cd > 0) e.cd--;
+    if (Math.abs(dx) < 6 && Math.abs(dy) < 5 && e.cd === 0) { e.state = 'windup'; e.t = 0; }
+  } else if (e.state === 'windup') { if (e.t > (e.big ? 28 : 20)) { e.state = 'punch'; e.t = 0; } }
+  else if (e.state === 'punch') {
+    if (e.t === 2 && !wallBlocks(e) && p.z < 12 && Math.abs(p.y - e.y) < (p.ps.cart ? 14 : 9) + (e.big ? 4 : 0) && Math.abs(p.x - e.x) < reach + 8 && Math.sign(p.x - e.x) === e.face) hurtPlayer(e.x, e.dmg);
+    if (e.t > 10) { e.state = 'walk'; e.t = 0; e.cd = 60 + Math.floor(Math.random() * 40); }
+  }
+}
+// 光線銃：距離をとって、同じ列にビームを撃つ（近づかれると弱い）
+function updateGunner(e, spd) {
+  const p = st.p, big = e.big;
+  if (e.state === 'walk') {
+    const side = e.x > p.x ? 1 : -1;
+    const tx = Math.max(st.camX + 24, Math.min(st.camX + W - 24, p.x + side * (big ? 150 : 125)));
+    const dx = tx - e.x, dy = p.y - e.y;
+    e.x += Math.sign(dx) * Math.min(Math.abs(dx), spd);
+    e.y += Math.sign(dy) * Math.min(Math.abs(dy), spd * 0.5);
+    e.face = p.x < e.x ? -1 : 1;
+    if (e.cd > 0) e.cd--;
+    if (e.cd === 0 && Math.abs(dy) < 8 && Math.abs(p.x - e.x) > 50) { e.state = 'aim'; e.t = 0; e.aimY = e.y; }
+  } else if (e.state === 'aim') {
+    if (e.t >= (big ? 50 : 42)) {
+      for (const dy of big ? [-16, 0, 16] : [0]) st.hazards.push({ kind: 'beam', x: e.x + e.face * 16, y: e.aimY + dy, vx: e.face * 4.2, life: 140, dmg: 1 });
+      SE.laser(); e.state = 'walk'; e.t = 0; e.cd = Math.round((big ? 80 : 120) + Math.random() * 60);
+    }
+  }
+}
+// 突進：構えてから一直線に走ってくる（跳ぶか列をずらしてよける。こんにゃくの盾で止まる）
+function updateRusher(e, spd) {
+  const p = st.p;
+  if (e.state === 'walk') {
+    const side = e.x > p.x ? 1 : -1;
+    const tx = Math.max(st.camX + 20, Math.min(st.camX + W - 20, p.x + side * 120));
+    const dx = tx - e.x, dy = p.y - e.y;
+    e.x += Math.sign(dx) * Math.min(Math.abs(dx), spd);
+    e.y += Math.sign(dy) * Math.min(Math.abs(dy), spd * 0.8);
+    e.face = p.x < e.x ? -1 : 1;
+    if (e.cd > 0) e.cd--;
+    if (e.cd === 0 && Math.abs(dy) < 6 && Math.abs(dx) < 50) { e.state = 'crouch'; e.t = 0; }
+  } else if (e.state === 'crouch') { if (e.t > 36) { e.state = 'charge'; e.t = 0; e.hitP = false; SE.dash(); } }
+  else if (e.state === 'charge') {
+    e.x += e.face * 5.2;
+    if (frame % 3 === 0) particles.push({ x: e.x - e.face * 10, y: e.y - 4, vx: -e.face, vy: -0.5, life: 14, col: 'E', world: true });
+    if (!e.hitP && p.z < 12 && Math.abs(p.y - e.y) < (p.ps.cart ? 14 : 10) && Math.abs(p.x - e.x) < (p.ps.cart ? 50 : 16)) { e.hitP = true; hurtPlayer(e.x, e.dmg); }
+    if (wallBlocks(e)) { e.state = 'tired'; e.t = 0; e.flash = 8; SE.clank(); floaters.push({ text: 'ぷるん！', x: e.x - st.camX, y: e.y - 60, life: 40, col: 'w' }); }
+    else if (e.t > 50 || e.x < st.camX + 10 || e.x > st.camX + W - 10) { e.state = 'tired'; e.t = 0; }
+  } else if (e.state === 'tired') { if (e.t > 60) { e.state = 'walk'; e.t = 0; e.cd = 50 + Math.floor(Math.random() * 40); } }
+}
+// 自爆：近づいて導火線に火をつける。先に倒すと、その場で爆発して周りの宇宙人を巻きこむ
+function updateBomber(e, spd) {
+  const p = st.p;
+  if (e.state === 'walk') {
+    const dx = p.x - e.x, dy = p.y - e.y;
+    e.x += Math.sign(dx) * Math.min(Math.abs(dx), spd);
+    e.y += Math.sign(dy) * Math.min(Math.abs(dy), spd * 0.8);
+    e.face = dx < 0 ? -1 : 1;
+    if (Math.abs(dx) < (p.ps.cart ? 54 : 28) && Math.abs(dy) < 10) { e.state = 'fuse'; e.t = 0; }
+  } else if (e.state === 'fuse') { if (e.t % 10 === 0) SE.tick(); if (e.t > 52) bombExplode(e, true); }
+}
+function updateHazards() {
+  const p = st.p;
+  for (const h of st.hazards) {
+    h.x += h.vx; h.life--;
+    if (p.z < 14 && Math.abs(h.y - p.y) < 9 && Math.abs(h.x - p.x) < (p.ps.cart ? 44 : 12)) { hurtPlayer(h.x + 1, h.dmg || 1); h.life = 0; }
+  }
+  st.hazards = st.hazards.filter((h) => h.life > 0 && h.x > st.camX - 40 && h.x < st.camX + W + 40);
+}
 function hurtPlayer(fromX, dmg) {
   const p = st.p;
-  if (p.inv > 0 || p.dashT > 0) return;
-  if (p.ps.armor && Math.random() < 0.35) { p.inv = 30; floaters.push({ text: '装甲で防いだ！', x: p.x - st.camX, y: p.y - 70, life: 50, col: 'c' }); SE.hit(); return; }
-  p.hp -= dmg; p.inv = 70; p.hurtT = 18; shake = 8; SE.hurt();
+  if (p.inv > 0 || p.dashT > 0 || st.cleared || p.hp <= 0) return;
+  if (p.ps.armor && Math.random() < p.ps.armor) { p.inv = 30; floaters.push({ text: '装甲で防いだ！', x: p.x - st.camX, y: p.y - 70, life: 50, col: 'c' }); SE.hit(); return; }
+  p.hp -= dmg + dmgUp(); p.inv = 70; p.hurtT = 18; shake = 8; SE.hurt();
   p.x += (p.x < fromX ? -1 : 1) * 10; p.atkT = 0; p.step = 0; p.buffered = false;
   if (p.hp <= 0) playerDown();
+}
+// やられたら、その出撃で拾った素材の半分を落とす
+function loseSortieMats() {
+  let lost = 0;
+  for (const k of Object.keys(run.mats)) { const got = run.mats[k] - ((st.mats0 && st.mats0[k]) || 0); if (got > 0) { const n = Math.ceil(got / 2); run.mats[k] -= n; lost += n; } }
+  return lost;
 }
 function playerDown() {
   const p = st.p;
   if (!st.kaiju) {
     // 通常の戦い：屋台に逃げ帰る（素材は半分落とす）
     p.hp = 0;
-    showToast('やられた…屋台に逃げ帰る', 1800);
-    for (const k of Object.keys(run.mats)) run.mats[k] = Math.floor(run.mats[k] / 2);
+    const lost = loseSortieMats();
+    showToast('やられた…屋台に逃げ帰る' + (lost ? '（拾った素材を' + lost + '個落とした）' : ''), 1800);
     st.cleared = true;
     setTimeout(() => { if (phase === 'street') { $('fade').style.opacity = 1; setTimeout(() => { enterBase(); $('fade').style.opacity = 0; }, 500); } }, 1500);
     return;
@@ -1169,9 +1364,12 @@ function playerDown() {
       showToast('助けた人が駆けつけた！', 1600);
     });
   } else {
-    showToast('まだだ…！もう一度！', 1600);
-    p.hp = p.maxHp; p.inv = 150;
-    st.kaiju.hp = st.kaiju.maxHp; st.enemies = [];
+    // 屋台に逃げ帰って立て直す（怪獣の体力は少しだけ回復する）
+    const k = st.kaiju, rk = run.kaiju;
+    rk.hp = Math.min(rk.maxHp, k.hp + rk.maxHp * 0.12); rk.rage = k.rage;
+    p.hp = 0; st.cleared = true; k.paused = true;
+    showToast('やられた…屋台で立て直そう（怪獣は少し回復した）', 2200);
+    setTimeout(() => { if (phase === 'street') { $('fade').style.opacity = 1; setTimeout(() => { if (phase === 'street') enterBase(); $('fade').style.opacity = 0; }, 500); } }, 1800);
   }
 }
 
@@ -1179,10 +1377,10 @@ function playerDown() {
 // 宇宙フェーズ（プロペラで空を飛べるようになってから）
 // =====================================================================
 let stars = [];
-function startSpace() {
+function startSpace(mod) {
   setPhase('street'); closePanels(); resetInputs();
   const p = newPlayer(); p.x = 110; p.y = 160;
-  st = { space: true, p, enemies: [], shots: [], ebul: [], drops: [], t: 0, motherAt: 60 * 38, mother: null, cleared: false, combo: 0, comboT: 0, finText: 0, camX: 0, helpers: [], hazards: [], kaiju: null };
+  st = { space: true, mod: mod || SORTIES.space, mats0: { ...run.mats }, p, enemies: [], shots: [], ebul: [], drops: [], t: 0, motherAt: 60 * 38, mother: null, cleared: false, combo: 0, comboT: 0, finText: 0, camX: 0, helpers: [], hazards: [], kaiju: null };
   if (!stars.length) for (let i = 0; i < 90; i++) stars.push({ x: Math.random() * 480, y: Math.random() * H, z: 0.3 + Math.random() * 1.7 });
   $('btnAttack').textContent = '撃つ';
   showToast('宇宙まで来た！宇宙人の母艦を叩け！', 1800);
@@ -1192,6 +1390,8 @@ function spawnSpace(kind) {
   const y = rand(56, 200), d = diff();
   if (kind === 'ufo') st.enemies.push({ kind, x: W + 30, y, by: y, w: 30, h: 15, hp: Math.round(3 * d), vx: -1.3 - Math.random() * 0.6, t: rand(0, 100), cd: rand(60, 140), money: 40, exp: 12 });
   else if (kind === 'rock') st.enemies.push({ kind, x: W + 30, y, w: 22, h: 20, hp: Math.round(2 * d), vx: -2.2 - Math.random(), vy: rand(-0.4, 0.4), t: 0, money: 20, exp: 6 });
+  else if (kind === 'sniper') { const sx = W - 40 - rand(0, 70); st.enemies.push({ kind, x: W + 30, y, by: y, sx, w: 30, h: 15, hp: Math.round(4 * d), vx: -1.6, t: 0, cd: 80, money: 60, exp: 16 }); }
+  else if (kind === 'mine') st.enemies.push({ kind, x: W + 20, y, w: 18, h: 18, hp: Math.round(2 * d), vx: -0.9, vy: rand(-0.2, 0.2), t: 0, money: 20, exp: 8 });
   else { const hp = Math.round(45 * d); st.mother = { kind: 'mother', x: W + 90, y: 110, w: 84, h: 42, hp, maxHp: hp, t: 0, cd: 90, money: 500, exp: 80 }; st.enemies.push(st.mother); showToast('中ボス：宇宙人の母艦！', 1500); }
 }
 function spaceUpdate() {
@@ -1218,7 +1418,10 @@ function spaceUpdate() {
   input.swapPressed = false;
 
   // 敵の出現
-  if (!st.mother && st.t < st.motherAt && st.t % Math.max(28, Math.round(60 / diff())) === 0) spawnSpace(Math.random() < 0.65 ? 'ufo' : 'rock');
+  if (!st.mother && st.t < st.motherAt && st.t % Math.max(28, Math.round(60 / diff())) === 0) {
+    const r = Math.random(), adv = run.stages >= 2 || frac() > 0.2;
+    spawnSpace(adv && r < 0.15 ? 'sniper' : adv && r < 0.27 ? 'mine' : r < 0.7 ? 'ufo' : 'rock');
+  }
   if (!st.mother && st.t === st.motherAt) spawnSpace('mother');
   // 敵の動き
   const pb = spaceBox(p);
@@ -1228,6 +1431,15 @@ function spaceUpdate() {
       e.x += e.vx; e.y = e.by + Math.sin(e.t / 25) * 18;
       if (--e.cd <= 0 && e.x < W - 20) { e.cd = rand(100, 160) / Math.min(1.6, diff()); const dx = p.x - e.x, dy = p.y - 30 - e.y, l = Math.hypot(dx, dy) || 1; st.ebul.push({ x: e.x, y: e.y, vx: dx / l * 2.4, vy: dy / l * 2.4 }); }
     } else if (e.kind === 'rock') { e.x += e.vx; e.y += e.vy; }
+    else if (e.kind === 'sniper') {
+      // 画面の右に陣取って、3方向に撃ってくる
+      e.x += (e.sx - e.x) * 0.03; e.y = e.by + Math.sin(e.t / 40) * 30;
+      if (--e.cd <= 0) { e.cd = Math.round(rand(110, 150) / Math.min(1.5, diff())); const dx = p.x - e.x, dy = p.y - 30 - e.y, a = Math.atan2(dy, dx); for (const da of [-0.25, 0, 0.25]) st.ebul.push({ x: e.x, y: e.y, vx: Math.cos(a + da) * 2.2, vy: Math.sin(a + da) * 2.2 }); }
+    } else if (e.kind === 'mine') {
+      // 機雷：近づくと破裂して弾をばらまく（遠くから撃ち落とせ）
+      e.x += e.vx; e.y += e.vy;
+      if (Math.hypot(e.x - (p.x + 20), e.y - (p.y - 30)) < 70) { e.hp = 0; mineBurst(e); }
+    }
     else if (e.kind === 'mother') {
       e.x += (W - 70 - e.x) * 0.02; e.y = 110 + Math.sin(e.t / 60) * 60;
       if (--e.cd <= 0) {
@@ -1285,31 +1497,37 @@ function spaceUpdate() {
 }
 const overlapBox = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 function spaceAttack(step) {
-  const p = st.p, bonus = run.dmgBonus + lvBonus(), x = p.x + 80, y = p.y - 34;
+  const p = st.p, bonus = power(), x = p.x + 80, y = p.y - 34;
   p.muzzle = 8;
   const wid = WEAPON_IDS[p.weapon || 0];
   if (wid === 'daikon') {
-    if (step < 3) { p.atkT = 14; SE.daikon(); for (const vy of step === 1 ? [0] : [-1, 1]) st.shots.push({ kind: 'daikon', x, y, vx: 4.5, vy, dmg: 2 + bonus, life: 110, hit: new Set(), pierce: true, rot: 0 }); }
-    else { p.atkT = 30; SE.throw3(); st.finText = 70; st.shots.push({ kind: 'daikon', big: true, x, y, vx: 3.5, vy: 0, dmg: 4 + bonus, life: 160, hit: new Set(), pierce: true, rot: 0 }); }
+    if (step < 3) { p.atkT = 14; SE.daikon(); for (const vy of step === 1 ? [0] : [-1, 1]) st.shots.push({ kind: 'daikon', x, y, vx: 4.5, vy, dmg: 2 * bonus, life: 110, hit: new Set(), pierce: true, rot: 0 }); }
+    else { p.atkT = 30; SE.throw3(); st.finText = 70; st.shots.push({ kind: 'daikon', big: true, x, y, vx: 3.5, vy: 0, dmg: 4 * bonus, life: 160, hit: new Set(), pierce: true, rot: 0 }); }
     return;
   }
   if (wid === 'konnyaku') {
-    if (step < 3) { p.atkT = 12; SE.konnyaku(); for (const vy of step === 1 ? [-2] : [-2.5, 0, 2.5]) st.shots.push({ kind: 'konnyaku', x, y, vx: 5, vy, bounceEdges: true, dmg: 1 + bonus, life: 150, hit: new Set(), pierce: true }); }
-    else { p.atkT = 30; SE.roar(); st.finText = 70; shake = 22; st.ebul = []; for (const e of st.enemies) { e.hp -= 2 + bonus; e.flash = 8; if (e.hp <= 0) spaceKill(e); } }
+    if (step < 3) { p.atkT = 12; SE.konnyaku(); for (const vy of step === 1 ? [-2] : [-2.5, 0, 2.5]) st.shots.push({ kind: 'konnyaku', x, y, vx: 5, vy, bounceEdges: true, dmg: 1 * bonus, life: 150, hit: new Set(), pierce: true }); }
+    else { p.atkT = 30; SE.roar(); st.finText = 70; shake = 22; st.ebul = []; for (const e of st.enemies) { e.hp -= 2 * bonus; e.flash = 8; if (e.hp <= 0) spaceKill(e); } }
     return;
   }
   if (wid === 'tamago') {
-    if (step < 3) { p.atkT = 14; SE.throw1(); for (const vy of step === 1 ? [0] : [-0.8, 0.8]) st.shots.push({ kind: 'egg', x, y, vx: 5, vy, dmg: 2 + bonus, life: 120, hit: new Set(), boom: 30 }); }
-    else { p.atkT = 30; SE.throw3(); st.finText = 70; st.shots.push({ kind: 'egg', big: true, x, y, vx: 3, vy: 0, dmg: 5 + bonus, life: 160, hit: new Set(), boom: 75 }); }
+    if (step < 3) { p.atkT = 14; SE.throw1(); for (const vy of step === 1 ? [0] : [-0.8, 0.8]) st.shots.push({ kind: 'egg', x, y, vx: 5, vy, dmg: 2 * bonus, life: 120, hit: new Set(), boom: 30 }); }
+    else { p.atkT = 30; SE.throw3(); st.finText = 70; st.shots.push({ kind: 'egg', big: true, x, y, vx: 3, vy: 0, dmg: 5 * bonus, life: 160, hit: new Set(), boom: 75 }); }
     return;
   }
-  if (step === 1) { p.atkT = 10; SE.throw1(); st.shots.push({ kind: 'chikuwa', x, y, vx: 7, vy: 0, dmg: 1 + bonus, life: 80, hit: new Set() }); }
-  else if (step === 2) { p.atkT = 12; SE.throw1(); for (const vy of [-1.2, 1.2]) st.shots.push({ kind: 'chikuwa', x, y, vx: 7, vy, dmg: 1 + bonus, life: 80, hit: new Set() }); }
-  else if (p.ps.missile) { p.atkT = 28; SE.throw3(); st.finText = 70; for (let k = 0; k < 3; k++) st.shots.push({ kind: 'missile', x, y, vx: 2, vy: (k - 1) * 2, dmg: 3 + bonus, life: 140, hit: new Set(), homing: true, delay: 4 + k * 5 }); }
-  else { p.atkT = 30; SE.throw3(); st.finText = 70; shake = 6; st.shots.push({ kind: 'big', x, y, vx: 5, vy: 0, dmg: 3 + bonus, life: 90, hit: new Set(), pierce: true, rot: 0 }); }
+  if (step === 1) { p.atkT = 10; SE.throw1(); st.shots.push({ kind: 'chikuwa', x, y, vx: 7, vy: 0, dmg: 1 * bonus, life: 80, hit: new Set() }); }
+  else if (step === 2) { p.atkT = 12; SE.throw1(); for (const vy of [-1.2, 1.2]) st.shots.push({ kind: 'chikuwa', x, y, vx: 7, vy, dmg: 1 * bonus, life: 80, hit: new Set() }); }
+  else if (p.ps.missile) { p.atkT = 28; SE.throw3(); st.finText = 70; for (let k = 0; k < 2 + partLv('missile'); k++) st.shots.push({ kind: 'missile', x, y, vx: 2, vy: (k - 1) * 2, dmg: 3 * bonus, life: 140, hit: new Set(), homing: true, delay: 4 + k * 5 }); }
+  else { p.atkT = 30; SE.throw3(); st.finText = 70; shake = 6; st.shots.push({ kind: 'big', x, y, vx: 5, vy: 0, dmg: 3 * bonus, life: 90, hit: new Set(), pierce: true, rot: 0 }); }
+}
+function mineBurst(e) {
+  if (e.burst) return; e.burst = true;
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; st.ebul.push({ x: e.x, y: e.y, vx: Math.cos(a) * 2, vy: Math.sin(a) * 2 }); }
+  for (let i = 0; i < 16; i++) particles.push({ x: e.x, y: e.y, vx: rand(-3, 3), vy: rand(-3, 3), life: 20, col: pick(['p', 'w', 'E']), world: true });
+  SE.bigHit();
 }
 function spaceKill(e) {
-  const d = diff();
+  if (e.kind === 'mine') mineBurst(e);
   gainMoney(e.money, e.x, e.y); addExp(e.exp);
   for (let i = 0; i < (e.kind === 'mother' ? 60 : 12); i++) particles.push({ x: e.x + rand(-e.w / 2, e.w / 2), y: e.y + rand(-e.h / 2, e.h / 2), vx: rand(-3, 3), vy: rand(-3, 3), life: rand(20, 40), col: pick(['y', 'o', 'w']), world: true });
   noise(0.25, 0.1);
@@ -1317,18 +1535,17 @@ function spaceKill(e) {
   if (e.kind === 'mother') {
     for (let i = 0; i < 4; i++) st.drops.push({ id: pick(ids), x: e.x + rand(-30, 30), y: e.y + rand(-20, 20), t: 0 });
     st.cleared = true; run.stages++; shake = 30;
-    showToast('母艦撃沈！屋台に戻ろう', 1800);
+    showToast('母艦撃沈！屋台に戻ろう', 1800); tryBlueprintDrop(e.x, e.y);
     setTimeout(() => { if (phase === 'street' && st && st.space) { for (const dr of st.drops) addMat(dr.id); $('fade').style.opacity = 1; setTimeout(() => { if (phase === 'street') enterBase(); $('fade').style.opacity = 0; }, 500); } }, 2200);
-  } else if (Math.random() < 0.55) st.drops.push({ id: pick(ids), x: e.x, y: e.y, t: 0 });
+  } else if (Math.random() < 0.4 * (curMod().dropMul || 1)) st.drops.push({ id: pick(ids), x: e.x, y: e.y, t: 0 });
 }
 function spaceHurt() {
   const p = st.p;
   if (p.inv > 0) return;
-  if (p.ps.armor && Math.random() < 0.35) { p.inv = 30; floaters.push({ text: '装甲で防いだ！', x: p.x, y: p.y - 50, life: 50, col: 'c' }); return; }
-  p.hp--; p.inv = 80; shake = 8; SE.hurt();
+  if (p.ps.armor && Math.random() < p.ps.armor) { p.inv = 30; floaters.push({ text: '装甲で防いだ！', x: p.x, y: p.y - 50, life: 50, col: 'c' }); return; }
+  p.hp -= 1 + dmgUp(); p.inv = 80; shake = 8; SE.hurt();
   if (p.hp <= 0) {
-    p.hp = 0; showToast('やられた…屋台に逃げ帰る', 1800);
-    for (const k of Object.keys(run.mats)) run.mats[k] = Math.floor(run.mats[k] / 2);
+    p.hp = 0; const lost = loseSortieMats(); showToast('やられた…屋台に逃げ帰る' + (lost ? '（拾った素材を' + lost + '個落とした）' : ''), 1800);
     st.cleared = true;
     setTimeout(() => { if (phase === 'street') { $('fade').style.opacity = 1; setTimeout(() => { enterBase(); $('fade').style.opacity = 0; }, 500); } }, 1500);
   }
@@ -1345,6 +1562,8 @@ function renderSpace() {
   for (const e of st.enemies) {
     if (e.flash && frame % 2) continue;
     if (e.kind === 'ufo') drawImg(SPR.ufo, e.x - 15, e.y - 8);
+    else if (e.kind === 'sniper') drawImg(SPR.ufoRed, e.x - 15, e.y - 8);
+    else if (e.kind === 'mine') { const r = frame % 20 < 10 ? 'r' : 'p'; ctx.fillStyle = P.e; ctx.fillRect(Math.round(e.x - 7), Math.round(e.y - 7), 14, 14); ctx.fillStyle = P.d; for (const [dx, dy] of [[-10, -1], [8, -1], [-1, -10], [-1, 8]]) ctx.fillRect(Math.round(e.x + dx), Math.round(e.y + dy), 3, 3); ctx.fillStyle = P[r]; ctx.fillRect(Math.round(e.x - 2), Math.round(e.y - 2), 4, 4); }
     else if (e.kind === 'rock') { ctx.fillStyle = P.m; ctx.fillRect(Math.round(e.x - 11), Math.round(e.y - 9), 22, 18); ctx.fillStyle = P.x; ctx.fillRect(Math.round(e.x - 8), Math.round(e.y - 6), 8, 6); ctx.fillStyle = P.h; ctx.fillRect(Math.round(e.x + 2), Math.round(e.y + 2), 5, 4); }
     else drawImg(SPR.ufoBig, e.x - 42, e.y - 21);
   }
@@ -1379,18 +1598,18 @@ function renderSpace() {
 
 // ---------- お金と経験値 ----------
 function gainMoney(base, x, y) {
-  const m = Math.round(base * diff() / 10) * 10;
+  const m = Math.round(base * diff() * (curMod().moneyMul || 1) / 10) * 10;
   run.money += m;
   floaters.push({ text: '+¥' + m, x: x, y: y - 30, life: 50, col: 'y' });
 }
-function needExp(lv) { return 30 + lv * 20; }
-function lvBonus() { return Math.floor((run.lv - 1) / 2); }
+function needExp(lv) { return Math.round(40 * Math.pow(lv, 1.5)); }
 function addExp(n) {
-  run.exp += n;
+  run.exp += Math.round(n * (curMod().expMul || 1));
   while (run.exp >= needExp(run.lv)) {
     run.exp -= needExp(run.lv); run.lv++;
-    SE.success(); showToast('レベルアップ！ Lv' + run.lv + '（体力と攻撃力が上がった）', 1600);
-    if (st && st.p) { st.p.maxHp++; st.p.hp = Math.min(st.p.maxHp, st.p.hp + 2); }
+    const hpUp = run.lv % 2 === 1;
+    SE.success(); showToast('レベルアップ！ Lv' + run.lv + '（攻撃力' + (hpUp ? 'と体力' : '') + 'が上がった）', 1600);
+    if (st && st.p) { if (hpUp) st.p.maxHp++; st.p.hp = Math.min(st.p.maxHp, st.p.hp + 2); }
   }
 }
 
@@ -1415,7 +1634,7 @@ function openMerchant() {
   if (run.partOffer && !isBuilt(run.partOffer.id)) {
     const bp = BLUEPRINTS.find((b) => b.id === run.partOffer.id);
     add('完成品「' + bp.name + '」の部品（合成なしで進化）', run.partOffer.price, run.partOffer.sold, () => {
-      run.partOffer.sold = true; run.built.push(bp.id); closePanels();
+      run.partOffer.sold = true; buildPart(bp.id); closePanels();
       openDialog('おじさん', ['高かったが…「' + bp.name + '」を手に入れた！', bp.desc + '。'], null, openMerchant);
     });
   }
@@ -1453,26 +1672,26 @@ function doAttackOther(step, wid, base, f, bonus) {
     if (step < 3) {
       p.atkT = 16; SE.daikon();
       const lanes = step === 1 ? [0] : [-8, 8];
-      lanes.forEach((dy, k) => st.shots.push({ ...base, y: p.y + dy, z: 6, kind: 'daikon', vx: f * 4.2, dmg: 2 + bonus, life: 70, hit: new Set(), lane: 11, pierce: true, maxHits: 3, knock: true, rot: 0, delay: k * 4 }));
+      lanes.forEach((dy, k) => st.shots.push({ ...base, y: p.y + dy, z: 6, kind: 'daikon', vx: f * 4.2, dmg: 2 * bonus, life: 70, hit: new Set(), lane: 11, pierce: true, maxHits: 3, knock: true, rot: 0, delay: k * 4 }));
     } else {
       p.atkT = 36; SE.throw3(); st.finText = 70;
-      st.fx.push({ kind: 'oroshi', x: p.x + f * 95, w: 140, t: 100, dmg: 1 + bonus });
+      st.fx.push({ kind: 'oroshi', x: p.x + f * 95, w: 140, t: 100, dmg: 1 * bonus });
     }
   } else if (wid === 'konnyaku') {
-    if (step === 1) { p.atkT = 12; SE.konnyaku(); st.shots.push({ ...base, kind: 'konnyaku', vx: f * 5, vz: 2.4, dmg: 1 + bonus, life: 90, hit: new Set(), lane: 10, pierce: true, bounce: 3 }); }
+    if (step === 1) { p.atkT = 12; SE.konnyaku(); st.shots.push({ ...base, kind: 'konnyaku', vx: f * 5, vz: 2.4, dmg: 1 * bonus, life: 90, hit: new Set(), lane: 10, pierce: true, bounce: 3 }); }
     else if (step === 2) { p.atkT = 14; SE.konnyaku(); st.walls.push({ x: p.x + f * (p.ps.cart ? 70 : 34), y: p.y, face: f, t: 220 }); showToast('ぷるぷる盾！（敵の攻撃を防ぐ）', 900); }
     else {
       p.atkT = 34; SE.roar(); st.finText = 70; shake = 24;
-      for (const e of targets()) { if (Math.abs(e.x - st.camX - W / 2) < W / 2 + 20) { hitEnemy(e, { dmg: 2 + bonus, face: e.x > p.x ? 1 : -1, kind: 'chikuwa' }); if (!e.isKaiju && e.state !== 'down') { e.state = 'hurt'; e.t = -70; e.vx = 0; } } }
+      for (const e of targets()) { if (Math.abs(e.x - st.camX - W / 2) < W / 2 + 20) { hitEnemy(e, { dmg: 2 * bonus, face: e.x > p.x ? 1 : -1, kind: 'chikuwa' }); if (!e.isKaiju && !e.dead && e.state !== 'down' && e.state !== 'dead') { e.state = 'hurt'; e.t = -70; e.vx = 0; } } }
     }
   } else if (wid === 'tamago') {
     if (step < 3) {
       p.atkT = 14; SE.throw1();
       const vs = step === 1 ? [3.2] : [2.4, 4.0];
-      vs.forEach((v, k) => st.shots.push({ ...base, kind: 'egg', vx: f * v, vz: 3.4, dmg: 2 + bonus, life: 140, hit: new Set(), lane: 12, r: 26, delay: k * 5 }));
+      vs.forEach((v, k) => st.shots.push({ ...base, kind: 'egg', vx: f * v, vz: 3.4, dmg: 2 * bonus, life: 140, hit: new Set(), lane: 12, r: 26, delay: k * 5 }));
     } else {
       p.atkT = 34; SE.throw3(); st.finText = 70;
-      st.shots.push({ kind: 'meteor', x: p.x + f * 110, y: p.y, z: 230, vz: -5.5, vx: 0, dmg: 5 + bonus, life: 200, hit: new Set(), lane: 0, r: 50, face: f });
+      st.shots.push({ kind: 'meteor', x: p.x + f * 110, y: p.y, z: 230, vz: -5.5, vx: 0, dmg: 5 * bonus, life: 200, hit: new Set(), lane: 0, r: 50, face: f });
     }
   }
 }
@@ -1526,12 +1745,23 @@ function buildKaiju(head, arm, tail, col) {
   });
 }
 function startKaiju() {
-  const head = pick(KAIJU_HEADS), arm = pick(KAIJU_ARMS), tail = Math.random() < 0.6, col = pick(['L', 'v', 'R', 't']);
-  kaijuSpr = buildKaiju(head.id, arm.id, tail, col);
-  const hp = Math.round(70 + 28 * Math.min(6, run.expectedStages));
-  st.kaiju = { isKaiju: true, name: '大怪獣' + arm.name + head.name, x: st.camX + W + 80, y: 180, hp, maxHp: hp, atks: [head.atk, arm.atk].concat(tail ? ['quake'] : []), cd: 120, cur: null, t: 0, flash: 0, minionT: 600, paused: false };
+  if (!run.kaiju) {
+    const head = pick(KAIJU_HEADS), arm = pick(KAIJU_ARMS), tail = Math.random() < 0.6, col = pick(['L', 'v', 'R', 't']);
+    // 体力は現れた時点のおじさんの強さで決まる（現れてから鍛えれば、そのぶん楽になる）
+    const hp = Math.round(300 * power() * (1 + 0.1 * run.built.length) * (1 + Math.min(1, run.T / 60000 / 240)));
+    run.kaiju = { head, arm, tail, col, name: '大怪獣' + arm.name + head.name, hp, maxHp: hp, atks: [head.atk, arm.atk].concat(tail ? ['quake'] : []), rage: false };
+  }
+  const rk = run.kaiju;
+  if (!kaijuSpr) kaijuSpr = buildKaiju(rk.head.id, rk.arm.id, rk.tail, rk.col);
+  st.kaiju = { isKaiju: true, name: rk.name, x: st.camX + W + 80, y: 180, hp: rk.hp, maxHp: rk.maxHp, atks: rk.atks.slice().concat(rk.rage ? ['rocks'] : []), rage: rk.rage, cd: 120, cur: null, t: 0, flash: 0, minionT: 600, paused: false };
   st.locked = true; st.camLock = 0;
-  showToast(st.kaiju.name + 'が現れた！', 2200);
+  showToast(rk.hp < rk.maxHp ? rk.name + 'との再戦！' : rk.name + 'が現れた！', 2200);
+}
+// 体力が半分を切ると怒る（攻撃が速くなり、岩を降らせてくる）
+function checkRage(k) {
+  if (k.rage || k.hp > k.maxHp / 2) return;
+  k.rage = true; run.kaiju.rage = true; k.atks.push('rocks'); k.cur = null; k.cd = 60;
+  SE.roar(); shake = 30; showToast(k.name + 'が怒った！', 1800);
 }
 function updateKaiju() {
   const k = st.kaiju, p = st.p;
@@ -1543,7 +1773,11 @@ function updateKaiju() {
     k.x += Math.sign(wantX - k.x) * Math.min(Math.abs(wantX - k.x), kspd);
     k.y += Math.sign(p.y - k.y) * Math.min(Math.abs(p.y - k.y), 0.35);
     k.y = Math.max(LANE_TOP + 6, Math.min(LANE_BOT - 4, k.y));
-    if (--k.cd <= 0) { k.cur = { id: pick(k.atks), t: 0, ty: p.y, tx: p.x }; if (k.cur.id === 'quake') showToast('跳んでかわせ！', 900); }
+    if (--k.cd <= 0) {
+      k.cur = { id: pick(k.atks), t: 0, ty: p.y, tx: p.x };
+      if (k.cur.id === 'quake') showToast('跳んでかわせ！', 900);
+      if (k.cur.id === 'rocks') k.cur.spots = Array.from({ length: 4 }, (_, i) => ({ x: Math.max(st.camX + 20, Math.min(st.camX + W - 100, p.x + (i - 1.5) * 46 + rand(-10, 10))), y: LANE_TOP + 6 + Math.random() * (LANE_BOT - LANE_TOP - 12) }));
+    }
   } else {
     const a = k.cur; a.t++;
     if (a.id === 'beam') {
@@ -1558,23 +1792,24 @@ function updateKaiju() {
     } else if (a.id === 'slam') {
       if (a.t === 48) { SE.bigHit(); shake = 10; if (Math.hypot(p.x - a.tx, (p.y - a.ty) * 2) < 30 && p.z < 14) hurtPlayer(a.tx + 1, 2); }
       if (a.t > 60) endAtk(k, 60);
+    } else if (a.id === 'rocks') {
+      if (a.t === 1) a.spots.push({ x: p.x, y: p.y });
+      if (a.t === 55) { SE.bigHit(); shake = 12; for (const r of a.spots) { if (p.z < 14 && Math.hypot(p.x - r.x, (p.y - r.y) * 2) < 18 + (p.ps.cart ? 26 : 0)) hurtPlayer(r.x + 1, 1); for (let i = 0; i < 8; i++) particles.push({ x: r.x, y: r.y - 6, vx: rand(-2, 2), vy: rand(-3, 0), life: 20, col: pick(['m', 'h', 'E']), world: true }); } }
+      if (a.t > 70) endAtk(k, 50);
     } else if (a.id === 'quake') {
       if (a.t === 45) { SE.roar(); shake = 25; if (p.z < 6) hurtPlayer(k.x, 1); }
       if (a.t > 60) endAtk(k, 90);
     }
   }
-  // 時々手下を呼ぶ
-  if (--k.minionT <= 0) { k.minionT = 700; spawnEnemy('g'); spawnEnemy('g'); }
-  // 火の玉
-  for (const h of st.hazards) { h.x += h.vx; h.life--; if (p.z < 14 && Math.abs(h.y - p.y) < 9 && Math.abs(h.x - p.x) < (p.ps.cart ? 44 : 12)) { hurtPlayer(h.x + 1, 1); h.life = 0; } }
-  st.hazards = st.hazards.filter((h) => h.life > 0 && h.x > st.camX - 40);
+  // 時々手下を呼ぶ（体力が減るほど頻繁に）
+  if (--k.minionT <= 0) { k.minionT = k.hp < k.maxHp / 4 ? 420 : 700; for (let i = 0; i < 2; i++) spawnEnemy(pick(['g', 'bomb', 'shield', 'rush'])); }
   // 体当たり
   if (Math.abs(p.y - k.y) < 16 && Math.abs(p.x - k.x) < 40 + (p.ps.cart ? 40 : 0) && p.z < 20) hurtPlayer(k.x, 1);
 }
-function endAtk(k, cd) { k.cur = null; k.cd = Math.max(40, Math.round(cd / Math.min(1.6, diff()))); }
+function endAtk(k, cd) { k.cur = null; k.cd = Math.max(34, Math.round(cd * (k.rage ? 0.65 : 1) / Math.min(1.6, diff()))); }
 function kaijuDefeated() {
   const k = st.kaiju; if (k.dead) return;
-  k.dead = true; run.kaijuDead = true; shake = 40; SE.roar();
+  k.dead = true; run.kaijuDead = true; run.kaiju.hp = 0; shake = 40; SE.roar();
   for (let i = 0; i < 90; i++) particles.push({ x: k.x + rand(-50, 50), y: k.y - rand(0, 110), vx: rand(-3, 3), vy: rand(-4, 1), life: rand(40, 80), col: pick(['y', 'o', 'w', 'r']), world: true });
   setTimeout(() => endGame(true), 2500);
 }
@@ -1826,6 +2061,7 @@ function renderOrder(c) {
 function renderStreet() {
   const cam = Math.round(st.camX), bx = -(((cam % 640) + 640) % 640);
   ctx.drawImage(bgStreet, bx, 0); ctx.drawImage(bgStreet, bx + 640, 0);
+  if (st.mod && st.mod.tint) { ctx.fillStyle = st.mod.tint; ctx.fillRect(0, 0, W, H); }
   if (!st.p.ps.cart) { // 置いてきた屋台
     const sm = SPR.stallSmall;
     drawImg(sm.back, 30 - cam, LANE_TOP - sm.h + 4); drawImg(sm.front, 30 - cam, LANE_TOP - sm.h + 4);
@@ -1842,13 +2078,20 @@ function renderStreet() {
     if (a.id === 'claw' && a.t < 28) ctx.fillRect(Math.round(k.x - 120 - cam), Math.round(k.y - 18), 120, 36);
     if (a.id === 'slam' && a.t < 48) { ctx.beginPath(); ctx.ellipse(Math.round(a.tx - cam), Math.round(a.ty), 30, 15, 0, 0, Math.PI * 2); ctx.fill(); }
     if (a.id === 'quake' && a.t < 45) ctx.fillRect(0, LANE_TOP - 4, W, 4);
+    if (a.id === 'rocks' && a.t < 55) for (const r of a.spots) {
+      ctx.beginPath(); ctx.ellipse(Math.round(r.x - cam), Math.round(r.y), 18, 8, 0, 0, Math.PI * 2); ctx.fill();
+      const fy = Math.round(r.y - 8 - (55 - a.t) * 3.5); ctx.fillStyle = P.m; ctx.fillRect(Math.round(r.x - 8 - cam), fy - 14, 16, 14); ctx.fillStyle = P.h; ctx.fillRect(Math.round(r.x - 4 - cam), fy - 10, 6, 5);
+      ctx.fillStyle = frame % 6 < 3 ? 'rgba(255,0,0,.35)' : 'rgba(255,255,0,.25)';
+    }
   }
   drawWeaponFx();
   for (const d of st.drops) { const s = SPR['mat_' + d.id]; drawImg(s, d.x - 6 - cam, d.y - 14 - Math.abs(Math.sin(d.t / 10)) * 4); }
   const list = [{ y: st.p.y, draw: drawPlayer }];
   for (const e of st.enemies) list.push({ y: e.y, draw: () => drawEnemy(e) });
   for (const s of st.shots) list.push({ y: s.y, draw: () => drawShot(s) });
-  for (const h of st.hazards) list.push({ y: h.y, draw: () => { ctx.fillStyle = P.o; ctx.fillRect(Math.round(h.x - 6 - cam), Math.round(h.y - 30), 12, 10); ctx.fillStyle = P.y; ctx.fillRect(Math.round(h.x - 3 - cam), Math.round(h.y - 28), 6, 6); } });
+  for (const h of st.hazards) list.push({ y: h.y, draw: () => {
+    if (h.kind === 'beam') { ctx.fillStyle = P.p; ctx.fillRect(Math.round(h.x - 10 - cam), Math.round(h.y - 32), 20, 5); ctx.fillStyle = P.w; ctx.fillRect(Math.round(h.x - 7 - cam), Math.round(h.y - 31), 14, 3); return; }
+    ctx.fillStyle = P.o; ctx.fillRect(Math.round(h.x - 6 - cam), Math.round(h.y - 30), 12, 10); ctx.fillStyle = P.y; ctx.fillRect(Math.round(h.x - 3 - cam), Math.round(h.y - 28), 6, 6); } });
   if (k && !(k.dead && frame % 4 < 2)) list.push({ y: k.y, draw: () => { if (k.flash && frame % 2) return; drawImg(kaijuSpr, k.x - 65 - cam, k.y - 120 + (k.cur && k.cur.id === 'quake' && k.cur.t < 45 ? -Math.min(20, k.cur.t) : 0)); } });
   list.sort((a, b) => a.y - b.y);
   shadow(st.p.x, st.p.y, st.p.ps.cart ? 90 : 22);
@@ -1897,11 +2140,45 @@ function drawPlayer() {
 function drawEnemy(e) {
   if (e.flash && frame % 2) return;
   if (e.state === 'dead' && frame % 4 < 2) return;
+  const cam = st.camX;
   let pose = 'walk' + (Math.floor(e.t / 10) % 2);
-  if (e.state === 'windup') pose = 'windup'; else if (e.state === 'punch') pose = 'punch'; else if (e.state === 'hurt') pose = 'hurt'; else if (e.state === 'down' || e.state === 'dead') pose = 'down';
-  const spr = SPR[(e.big ? 'boss_' : 'al_') + pose];
-  drawImg(spr, e.x - spr.w / 2 - st.camX, e.y - spr.h, e.face > 0);
-  if (e.big && e.state !== 'dead') { ctx.fillStyle = P.d; ctx.fillRect(Math.round(e.x - 20 - st.camX), Math.round(e.y - spr.h - 8), 40, 4); ctx.fillStyle = P.p; ctx.fillRect(Math.round(e.x - 20 - st.camX), Math.round(e.y - spr.h - 8), Math.round(40 * Math.max(0, e.hp) / e.maxHp), 4); }
+  if (e.state === 'windup' || e.state === 'crouch' || e.state === 'aim') pose = 'windup';
+  else if (e.state === 'punch' || e.state === 'charge') pose = 'punch';
+  else if (e.state === 'hurt' || e.state === 'tired') pose = 'hurt';
+  else if (e.state === 'down' || e.state === 'dead') pose = 'down';
+  if (e.state === 'fuse') pose = 'walk' + (Math.floor(e.t / 4) % 2);
+  const spr = SPR['al_' + (e.big ? 'boss' : e.type) + '_' + pose];
+  const sx = e.x - spr.w / 2 - cam, sy = e.y - spr.h;
+  if (e.state === 'charge' && frame % 4 < 2) { ctx.globalAlpha = 0.5; drawImg(spr, sx - e.face * 10, sy, e.face > 0); ctx.globalAlpha = 1; }
+  drawImg(spr, sx, sy, e.face > 0);
+  const up = pose !== 'down', sc = e.big ? 1.5 : 1, fx = Math.round(e.x - cam);
+  // 盾
+  if (e.guard && !e.shieldBroken && up) {
+    const shx = fx + e.face * Math.round(12 * sc) - (e.face > 0 ? 0 : Math.round(6 * sc)), shy = Math.round(e.y - 38 * sc);
+    ctx.fillStyle = P.e; ctx.fillRect(shx, shy, Math.round(6 * sc), Math.round(26 * sc));
+    ctx.fillStyle = P.E; ctx.fillRect(shx + 1, shy + 1, Math.round(4 * sc), Math.round(24 * sc));
+    ctx.fillStyle = P.B; ctx.fillRect(shx + 1, shy + Math.round(10 * sc), Math.round(4 * sc), Math.round(4 * sc));
+  }
+  // 光線銃
+  if ((e.type === 'gun' || e.btype === 'gunner') && up) {
+    const gy = Math.round(e.y - 28 * sc), gx = fx + e.face * Math.round(10 * sc) - (e.face > 0 ? 0 : Math.round(14 * sc));
+    ctx.fillStyle = P.d; ctx.fillRect(gx, gy, Math.round(14 * sc), Math.round(4 * sc)); ctx.fillStyle = P.c; ctx.fillRect(gx + (e.face > 0 ? Math.round(12 * sc) : 0), gy, 2, Math.round(4 * sc));
+    if (e.state === 'aim') {
+      const len = W, lx = e.face > 0 ? fx : fx - len;
+      ctx.fillStyle = frame % 6 < 3 ? 'rgba(255,40,40,.7)' : 'rgba(255,230,0,.55)';
+      for (const dy of e.big ? [-16, 0, 16] : [0]) ctx.fillRect(lx, Math.round(e.aimY + dy - 31), len, 3);
+    }
+  }
+  // 自爆の導火線
+  if (e.type === 'bomb' && up) {
+    const hx = fx - 2, hy = Math.round(e.y - 44);
+    ctx.fillStyle = P.d; ctx.fillRect(hx - 3, hy, 10, 7); ctx.fillStyle = P.e; ctx.fillRect(hx + 2, hy - 4, 1, 4);
+    if (e.state === 'fuse') { ctx.fillStyle = frame % 4 < 2 ? P.y : P.r; ctx.fillRect(hx + 1, hy - 7, 3, 3); if (frame % 10 < 5) text('!', fx, hy - 14, 12, 'r'); }
+  }
+  // 突進の予告とめまい
+  if (e.state === 'crouch' && frame % 8 < 5) text('!', fx, Math.round(e.y - 60), 14, 'r');
+  if (e.state === 'tired') for (let i = 0; i < 3; i++) { const a = frame / 8 + i * 2.1; ctx.fillStyle = P.y; ctx.fillRect(Math.round(fx + Math.cos(a) * 10 - 1), Math.round(e.y - 56 + Math.sin(a) * 3), 3, 3); }
+  if (e.big && e.state !== 'dead') { ctx.fillStyle = P.d; ctx.fillRect(fx - 20, Math.round(e.y - spr.h - 8), 40, 4); ctx.fillStyle = P.p; ctx.fillRect(fx - 20, Math.round(e.y - spr.h - 8), Math.round(40 * Math.max(0, e.hp) / e.maxHp), 4); }
 }
 function drawShot(s) {
   if (s.delay > 0) return;
@@ -1920,6 +2197,13 @@ function drawShot(s) {
 }
 
 function fmtTime(ms) { ms = Math.max(0, ms); const s = Math.floor(ms / 1000); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(ss).padStart(2, '0'); }
+// 体力：12以下はハート、それより多いとバー
+function drawLife(p) {
+  if (p.maxHp <= 12) { for (let i = 0; i < p.maxHp; i++) ctx.drawImage(i < p.hp ? SPR.heart.img : SPR.heartEmpty.img, 42 + i * 11, 21); return; }
+  ctx.drawImage(SPR.heart.img, 42, 21);
+  ctx.fillStyle = P.d; ctx.fillRect(55, 22, 92, 8); ctx.fillStyle = p.hp / p.maxHp < 0.3 ? P.o : P.r; ctx.fillRect(56, 23, Math.round(90 * Math.max(0, p.hp) / p.maxHp), 6);
+  text(Math.max(0, Math.ceil(p.hp)) + '/' + p.maxHp, 152, 26, 9, 'w', 'left');
+}
 function renderHUD() {
   if (!run || phase === 'title') return;
   // 着陸までの残り時間
@@ -1931,8 +2215,8 @@ function renderHUD() {
   }
   if (phase === 'street' && st) {
     const p = st.p;
-    if (st.space) { for (let i = 0; i < p.maxHp; i++) ctx.drawImage(i < p.hp ? SPR.heart.img : SPR.heartEmpty.img, 42 + i * 11, 21); text('Lv' + run.lv + '　素材 ' + Object.values(run.mats).reduce((a, b) => a + b, 0) + '　¥' + run.money, 44, 40, 9, 'y', 'left'); if (st.combo >= 2) text(st.combo + ' HIT', W - 50, 30, 14, 'y'); const wid2 = WEAPON_IDS[p.weapon || 0]; text('具：' + INGR_NAME[wid2], W - 70, 54, 9, 'w', 'center'); if (st.finText > 0) text((p.ps.missile && wid2 === 'chikuwa') ? 'おでんミサイル発射！' : COMBO_NAMES[wid2][2] + '！', W / 2, 52, 15, 'o'); return; }
-    for (let i = 0; i < p.maxHp; i++) ctx.drawImage(i < p.hp ? SPR.heart.img : SPR.heartEmpty.img, 42 + i * 11, 21);
+    if (st.space) { drawLife(p); text('Lv' + run.lv + '　素材 ' + Object.values(run.mats).reduce((a, b) => a + b, 0) + '　¥' + run.money, 44, 40, 9, 'y', 'left'); if (st.combo >= 2) text(st.combo + ' HIT', W - 50, 30, 14, 'y'); const wid2 = WEAPON_IDS[p.weapon || 0]; text('具：' + INGR_NAME[wid2], W - 70, 54, 9, 'w', 'center'); if (st.finText > 0) text((p.ps.missile && wid2 === 'chikuwa') ? 'おでんミサイル発射！' : COMBO_NAMES[wid2][2] + '！', W / 2, 52, 15, 'o'); return; }
+    drawLife(p);
     const nm = Object.values(run.mats).reduce((a, b) => a + b, 0);
     text('Lv' + run.lv + '　素材 ' + nm + '　¥' + run.money, 44, 40, 9, 'y', 'left');
     if (st.combo >= 2) text(st.combo + ' HIT', W - 50, 30, 14, 'y');
@@ -1957,7 +2241,7 @@ function startGame() {
   unlockAudio(); closeDialog(); closePanels(); $('fade').style.opacity = 0; $('emergency').style.display = 'none';
   const m = parseFloat($('tMin').value) || 10;
   run = newRun(m);
-  particles = []; floaters = []; frame = 0; shake = 0; invasion = null; st = null; emergency = null;
+  particles = []; floaters = []; frame = 0; shake = 0; invasion = null; st = null; emergency = null; kaijuSpr = null; hitstop = 0;
   resetShop(); setPhase('shop'); state = 'play'; showScreen(null);
   showToast('いらっしゃい！お昼の営業開始', 1600);
 }
@@ -1982,7 +2266,7 @@ function update() {
   if (run && elapsed() >= run.T && !run.kaijuDead) { endGame(false, '時間切れ…怪獣が空港に上陸してしまった'); return; }
   if (phase === 'shop') shopUpdate();
   else if (phase === 'invasion') invasionUpdate();
-  else if (phase === 'street') { if (!dialog) streetUpdate(); }
+  else if (phase === 'street') { if (hitstop > 0 && st && !st.space) { hitstop--; if (shake > 0) shake--; return; } if (!dialog) streetUpdate(); }
   else if (phase === 'emergency') emergencyUpdate();
   else if (phase === 'base') updateParticles();
 }
@@ -2032,13 +2316,14 @@ function init() {
   $('toMerchant').onclick = openMerchant; $('merchBack').onclick = openBaseMenu;
   $('evolveBtn').onclick = () => {
     if (!run) return;
+    if (!nextBlueprint() && run.bpKnown < BLUEPRINTS.length) run.bpKnown++;
     const bp = nextBlueprint();
     if (!bp) { showToast('これ以上進化できない', 1000); return; }
-    run.built.push(bp.id); showToast('（デバッグ）「' + bp.name + '」を付けた', 1400);
+    buildPart(bp.id); showToast('（デバッグ）「' + bp.name + '」を付けた', 1400);
     if (phase === 'base') openBaseMenu();
   };
   $('toSynth').onclick = openSynth; $('toRumor').onclick = openRumors;
-  $('toSortie').onclick = () => { $('fade').style.opacity = 1; setTimeout(() => { startStage(false); $('fade').style.opacity = 0; }, 400); };
+  $('toSortie').onclick = openSortie; $('sortieBack').onclick = openBaseMenu;
   $('synthBack').onclick = openBaseMenu; $('rumorBack').onclick = openBaseMenu;
   $('doSynth').onclick = doSynth;
   requestAnimationFrame(loop);
