@@ -2,7 +2,7 @@
 // お昼：屋台でおでんを煮て出す → 人助けイベント → 宇宙人襲来 → 生身のおじさんがベルトスクロールで戦う
 'use strict';
 
-const VERSION = 'proto-7.0';
+const VERSION = 'proto-7.1';
 let W = 400; const H = 216;
 
 // ---------- パレット ----------
@@ -1902,6 +1902,11 @@ function init() {
   $('synthBack').onclick = openBaseMenu; $('rumorBack').onclick = openBaseMenu;
   $('doSynth').onclick = doSynth;
   requestAnimationFrame(loop);
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => reg.update()).catch(() => {});
+    // 新しい版が入ったら、タイトル画面のときだけ自動で読み込み直す
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded && state === 'title') { reloaded = true; location.reload(); } });
+  }
 }
 init();

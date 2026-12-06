@@ -1,6 +1,7 @@
 // オフライン対応：ゲームのファイルを端末に保存し、機内モードでも起動できるようにする。
-// ファイルを更新したら CACHE の番号を必ず上げること（上げないと古い版が使われ続ける）。
-const CACHE = 'oden-fortress-v7';
+// ネットがつながっているときは常に最新版を取りに行き（3秒で諦める）、つながらないときだけ保存分を使う。
+// ファイルを更新したら CACHE の番号を上げること。
+const CACHE = 'oden-fortress-v8';
 const FILES = [
   './',
   './index.html',
@@ -12,7 +13,7 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -23,16 +24,19 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-// まず端末の保存分を返し（速い・オフラインでも動く）、ネットがあれば裏で最新版に更新する
+function timeout(ms) { return new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms)); }
+
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
-  e.respondWith(
-    caches.open(CACHE).then(async (cache) => {
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    try {
+      const res = await Promise.race([fetch(e.request, { cache: 'no-store' }), timeout(3000)]);
+      if (res && res.ok) cache.put(e.request, res.clone());
+      return res;
+    } catch (err) {
       const cached = await cache.match(e.request, { ignoreSearch: true });
-      const network = fetch(e.request)
-        .then((res) => { if (res && res.ok) cache.put(e.request, res.clone()); return res; })
-        .catch(() => null);
-      return cached || (await network) || new Response('オフラインです', { status: 503 });
-    })
-  );
+      return cached || new Response('オフラインです', { status: 503 });
+    }
+  })());
 });
