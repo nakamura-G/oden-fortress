@@ -2,7 +2,7 @@
 // お昼：屋台でおでんを煮て出す → 人助けイベント → 宇宙人襲来 → 生身のおじさんがベルトスクロールで戦う
 'use strict';
 
-const VERSION = 'proto-4.0';
+const VERSION = 'proto-5.0';
 let W = 400; const H = 216;
 
 // ---------- パレット ----------
@@ -484,7 +484,7 @@ function newRun(Tmin) {
   const liar = pick(sources);
   const expectedStages = Math.max(1, Math.round((kaijuAt - shopEnd) / 80000));
   return {
-    T, start: now(), skew: 0, shopEnd, helpAt: shopEnd * 0.4, kaijuAt, kaijuStarted: false, kaijuDead: false,
+    T, start: now(), skew: 0, shopEnd, helpAt: Math.min(shopEnd * 0.4, 12000), /* デバッグ用：人助けは早めに */ kaijuAt, kaijuStarted: false, kaijuDead: false,
     props, liar, known: {}, mats: {}, built: [], fails: 0, dmgBonus: 0, rumors: [],
     money: 0, helped: [], assistUsed: false, stages: 0, expectedStages,
   };
@@ -503,7 +503,7 @@ function makeRumor(source) {
   let prop = run.props[m];
   if (source === run.liar && Math.random() < 0.6) prop = pick(PROPS.filter((p) => p !== prop));
   const line = MATS[m].name + 'は、' + pick(PROP_PHRASES[prop]);
-  const r = { source, line };
+  const r = { source, line, truth: prop === run.props[m], mat: m };
   run.rumors.unshift(r);
   return r;
 }
@@ -518,7 +518,7 @@ const HEAT_NAMES = ['消', '弱', '中', '強'], HEAT_TARGET = [12, 55, 78, 100]
 let shop;
 
 function resetShop() {
-  shop = { slots: new Array(POT.slots).fill(null), temp: 30, heat: 2, seats: [], served: 0, lost: 0, nextIn: 60, ojiPose: 'idle', poseT: 0, event: null, eventDone: false, dialog: null };
+  shop = { slots: new Array(POT.slots).fill(null), temp: 30, heat: 2, seats: [], served: 0, lost: 0, nextIn: 60, ojiPose: 'idle', poseT: 0, event: null, eventDone: false, dialog: null, chat: null, chatCd: 400 };
 }
 function seatXs() { return W >= 440 ? [316, 380] : [320]; }
 function addIngredient(t) {
@@ -538,14 +538,20 @@ function setOji(p, t) { shop.ojiPose = p; shop.poseT = t; }
 const stageOf = (d) => (d < 60 ? 0 : d <= 100 ? 1 : 2);
 const ORDER_LINES = { plain: (n) => n + '、ちょうだい', well: (n) => n + '、よく煮えたやつね', hot: (n) => n + '、熱々で！' };
 
-function newCustomer() {
-  const id = pick(['salary', 'obachan', 'student']);
-  const n = 1 + (Math.random() < 0.45 ? 1 : 0);
+function makeOrder(c, first) {
+  const n = 1 + (Math.random() < 0.4 ? 1 : 0);
   const order = [];
   for (let i = 0; i < n; i++) { const r = Math.random(); order.push({ type: pick(INGR), cond: r < 0.25 ? 'well' : r < 0.45 ? 'hot' : null, got: false }); }
   const f = order[0];
-  const line = ORDER_LINES[f.cond || 'plain'](INGR_NAME[f.type]) + (n > 1 ? '。あと' + INGR_NAME[order[1].type] + (order[1].cond === 'hot' ? '（熱々）' : order[1].cond === 'well' ? '（よく煮え）' : '') + 'も' : '');
-  return { id, order, x: W + 30, state: 'walk', t: 0, patience: 1, line, lineT: 200, mood: 0 };
+  c.order = order; c.patience = 1; c.lineT = 200;
+  c.line = (first ? '' : pick(['大将、', 'あと、', 'すいません、追加で'])) + ORDER_LINES[f.cond || 'plain'](INGR_NAME[f.type]) + (n > 1 ? '。あと' + INGR_NAME[order[1].type] + (order[1].cond === 'hot' ? '（熱々）' : order[1].cond === 'well' ? '（よく煮え）' : '') + 'も' : '');
+}
+function newCustomer() {
+  const used = shop.seats.filter(Boolean).map((c) => c.id);
+  const ids = ['salary', 'obachan', 'student'].filter((i) => !used.includes(i));
+  const c = { id: pick(ids.length ? ids : ['salary', 'obachan', 'student']), x: W + 30, state: 'walk', t: 0, mood: 0, served: 0, maxOrders: 2 + (Math.random() < 0.5 ? 1 : 0), nextOrderT: 0 };
+  makeOrder(c, true);
+  return c;
 }
 function cookStep(s) {
   s.temp += (HEAT_TARGET[s.heat] - s.temp) * 0.004;
@@ -575,13 +581,20 @@ function shopUpdate() {
     const sx = seatXs()[i] ?? W + 40;
     if (c.state === 'walk') { c.x -= 1.5; if (c.x <= sx) { c.x = sx; c.state = 'sit'; } }
     else if (c.state === 'sit') {
-      if (!s.dialog) c.patience -= 1 / (60 * 45);
       if (c.lineT > 0) c.lineT--;
       if (c.mood > 0) c.mood--;
-      if (c.patience <= 0) { c.state = 'leave'; c.angry = true; s.lost++; say(c, 'もういいよ！', 'r'); }
+      if (c.order) {
+        if (!s.dialog) c.patience -= 1 / (60 * 45);
+        if (c.patience <= 0) { c.state = 'leave'; c.angry = true; s.lost++; say(c, 'もういいよ！', 'r'); }
+      } else if (!s.dialog && --c.nextOrderT <= 0) {
+        // 食べ終わってしばらくしたら、追加注文か、お勘定
+        if (c.served >= c.maxOrders) { c.state = 'leave'; say(c, 'ごちそうさん、また来るよ', 'y'); }
+        else makeOrder(c, false);
+      }
     } else if (c.state === 'leave') { c.x += c.angry ? 2.4 : 1.6; if (c.x > W + 60) s.seats[i] = null; }
   }
   if (s.event) updateHelpEvent();
+  updateChat();
   updateParticles();
   // 営業時間が終わったら宇宙人襲来（会話中は待つ）
   if (closing && !s.dialog && !(s.event && s.event.state === 'talk')) startInvasion();
@@ -594,8 +607,8 @@ function tapPot(x, y) {
   const i = Math.floor((x - POT.x) / (POT.w / POT.slots));
   const it = s.slots[i];
   if (!it) return;
-  const c = s.seats.find((c) => c && c.state === 'sit' && c.order.some((o) => !o.got && o.type === it.type));
-  if (!c) { const any = s.seats.find((c) => c && c.state === 'sit'); if (any) { say(any, INGR_NAME[it.type] + 'は頼んでないよ', 'w'); any.mood = 30; SE.wrong(); } return; }
+  const c = s.seats.find((c) => c && c.state === 'sit' && c.order && c.order.some((o) => !o.got && o.type === it.type));
+  if (!c) { const any = s.seats.find((c) => c && c.state === 'sit' && c.order); if (any) { say(any, INGR_NAME[it.type] + 'は頼んでないよ', 'w'); any.mood = 30; SE.wrong(); } return; }
   const o = c.order.find((o) => !o.got && o.type === it.type);
   const st0 = stageOf(it.done);
   if (st0 === 0) { say(c, 'まだ固いよ！', 'w'); c.mood = 30; c.patience -= 0.08; SE.wrong(); return; }
@@ -605,17 +618,78 @@ function tapPot(x, y) {
   o.got = true; s.slots[i] = null; setOji('serve', 15); SE.serve();
   if (c.order.every((o) => o.got)) {
     const pay = c.order.reduce((a, o) => a + (o.type === 'tamago' ? 120 : 100), 0) + (c.order.some((o) => o.cond) ? 50 : 0);
-    run.money += pay; s.served++; SE.coin(); setOji('happy', 50);
+    run.money += pay; s.served++; c.served++; SE.coin(); setOji('happy', 50);
     for (let k = 0; k < 8; k++) particles.push({ x: c.x + 20, y: 120, vx: rand(-1, 1), vy: -2 - Math.random() * 2, life: 32, coin: true });
-    // 帰りぎわに噂話をしていく
-    const r = makeRumor(c.id);
-    say(c, 'うまい！ごちそうさん', 'y');
-    setTimeout(() => showToast('噂：' + SOURCE_NAME[c.id] + '「' + r.line + '」', 3200), 600);
-    c.state = 'leave';
+    say(c, pick(['うまい！', 'あ〜、しみる…', 'これこれ！', 'あったまる〜']), 'y');
+    c.order = null; c.nextOrderT = Math.round(rand(480, 900)); // しばらくのんびり食べる
   } else say(c, 'おっ、いいね', 'w');
 }
 function say(c, msg, col) {
   floaters.push({ text: msg, x: c ? c.x + 30 : POT.x + POT.w / 2, y: c ? 100 : 86, life: 90, col: col || 'w' });
+}
+
+// ---------- 客同士の会話 ----------
+const SMALL_TALK = [
+  [['今日は冷えるねえ'], ['こういう日はおでんに限るよ']],
+  [['最近、空が変に光ってない？'], ['あー、ニュースでやってたね。気のせいでしょ']],
+  [['ここのたまご、絶品なんだよ'], ['わかる。味がしみてるよね']],
+  [['仕事どう？'], ['まあまあ…いや、正直しんどい']],
+  [['大将、この屋台いつからやってるの？'], ['（おじさん）親父の代からだから、もう40年かな']],
+  [['駅前に新しい店できたね'], ['でも結局ここに来ちゃうんだよなあ']],
+];
+function seated() { return shop.seats.filter((c) => c && c.state === 'sit'); }
+function updateChat() {
+  const s = shop;
+  if (s.chat) {
+    const L = s.chat.lines[s.chat.i];
+    if (--s.chat.t <= 0) {
+      s.chat.i++;
+      if (s.chat.i >= s.chat.lines.length || !s.chat.lines[s.chat.i].c || s.chat.lines[s.chat.i].c.state !== 'sit') { s.chat = null; s.chatCd = Math.round(rand(360, 600)); return; }
+      s.chat.t = 170; onChatLine(s.chat.lines[s.chat.i]);
+    }
+    return;
+  }
+  if (s.dialog || --s.chatCd > 0) return;
+  const cs = seated();
+  if (!cs.length) { s.chatCd = 120; return; }
+  const a = pick(cs), b = cs.find((c) => c !== a);
+  const lines = [];
+  if (Math.random() < 0.55) {
+    // 噂話
+    const teller = b || a;
+    lines.push({ c: a, text: b ? pick(['ねえ、聞いた？', 'そういえばさ…', 'これ内緒なんだけど']) : '大将、聞いてよ' });
+    lines.push({ c: teller, rumor: true });
+    lines.push({ c: a === teller ? a : a, text: b ? pick(['へえ〜、ほんとかなあ', 'またまた〜', 'うそでしょ？']) : pick(['…って話なんだよ', '信じるかどうかは大将次第']) });
+  } else {
+    const t = pick(SMALL_TALK);
+    lines.push({ c: a, text: t[0][0] });
+    lines.push({ c: b || a, text: t[1][0] });
+  }
+  s.chat = { lines, i: 0, t: 170 };
+  onChatLine(lines[0]);
+}
+function onChatLine(L) {
+  if (L.rumor) {
+    const r = makeRumor(L.c.id);
+    L.text = r.line;
+    showToast('噂を耳にした（噂メモに記録）', 1600);
+  }
+  SE.talk();
+}
+function renderChat() {
+  const ch = shop.chat; if (!ch) return;
+  const L = ch.lines[ch.i]; if (!L || !L.c || !L.text) return;
+  const name = L.text.startsWith('（おじさん）') ? 'おじさん' : SOURCE_NAME[L.c.id];
+  const body = L.text.replace('（おじさん）', '');
+  const str = name + '「' + body + '」';
+  ctx.font = 'bold 10px "Hiragino Sans","Noto Sans JP",sans-serif';
+  const tw = Math.min(W - 20, ctx.measureText(str).width + 14);
+  const x = Math.max(10, Math.min(W - tw - 10, W / 2 - tw / 2 + 30)), y = 144;
+  ctx.fillStyle = 'rgba(0,0,30,.82)'; ctx.fillRect(x, y, tw, 16);
+  ctx.fillStyle = P.y; ctx.fillRect(x, y, 3, 16);
+  text(str, x + tw / 2 + 1, y + 8, 10, 'w', 'center', false);
+  // 話している人の頭の上に「…」
+  if (!L.text.startsWith('（おじさん）') && frame % 30 < 22) { ctx.fillStyle = P.w; ctx.fillRect(Math.round(L.c.x + 30), 76, 18, 9); text('…', L.c.x + 39, 79, 9, 'k', 'center', false); }
 }
 
 // ---------- 人助けイベント ----------
@@ -659,7 +733,7 @@ function resolveHelp(choice) {
       }
       setOji('serve', 20);
     }
-    if (choice.cost === 'away') { $('fade').style.opacity = 0.85; for (let f = 0; f < 600; f++) { cookStep(s); for (const c of s.seats) if (c && c.state === 'sit') c.patience -= 1 / (60 * 45); } setTimeout(() => ($('fade').style.opacity = 0), 900); }
+    if (choice.cost === 'away') { $('fade').style.opacity = 0.85; for (let f = 0; f < 600; f++) { cookStep(s); for (const c of s.seats) if (c && c.state === 'sit' && c.order) c.patience -= 1 / (60 * 45); } setTimeout(() => ($('fade').style.opacity = 0), 900); }
   }
   openDialog(PEOPLE[e.def.who].name, choice.after, null, () => {
     if (choice.help) { run.money += choice.money || 0; showToast(choice.reward, 1800); }
@@ -722,6 +796,7 @@ function invasionUpdate() {
 // 屋台（拠点）：合成と進化
 // =====================================================================
 let synthSel = [];
+let debugAnswers = false; // デバッグ：合成の答えを表示
 function enterBase() {
   setPhase('base'); closePanels(); resetInputs();
   shop.ojiPose = 'idle'; shop.seats = []; shop.event = null;
@@ -738,13 +813,13 @@ function openBaseMenu() {
   closePanels(); $('basePanel').classList.add('show');
   const lv = run.built.length;
   $('baseInfo').innerHTML = '屋台の進化：' + (lv ? run.built.map((id) => BLUEPRINTS.find((b) => b.id === id).name).join('・') : 'まだただの屋台') + '<br>所持金 ¥' + run.money + '　体力は全回復した';
-  $('baseBp').innerHTML = bpHtml(nextBlueprint());
+  $('baseBp').innerHTML = bpHtml(nextBlueprint()) + (debugAnswers && nextBlueprint() ? '<div class="bp" style="border-color:#3cbcfc">【答え】' + nextBlueprint().need.map((p) => p + '＝' + Object.keys(MATS).filter((k) => run.props[k] === p).map((k) => MATS[k].name).join('・')).join('　') + '</div>' : '');
   const mats = Object.keys(run.mats).filter((k) => run.mats[k] > 0).map((k) => MATS[k].name + '×' + run.mats[k]);
   $('baseMats').textContent = '素材：' + (mats.length ? mats.join('、') : 'なし（宇宙人を倒すと手に入る）');
 }
 function openSynth() {
   closePanels(); $('synthPanel').classList.add('show'); synthSel = [];
-  $('synthBp').innerHTML = bpHtml(nextBlueprint());
+  $('synthBp').innerHTML = bpHtml(nextBlueprint()) + (debugAnswers && nextBlueprint() ? '<div class="bp" style="border-color:#3cbcfc">【答え】青い枠の素材どうしを組み合わせる</div>' : '');
   renderMatList();
 }
 function renderMatList() {
@@ -755,7 +830,9 @@ function renderMatList() {
     const b = document.createElement('button');
     const cnt = synthSel.filter((x) => x === k).length;
     b.className = 'mat' + (cnt === 1 ? ' sel1' : cnt === 2 ? ' sel2' : '');
-    const prop = run.known[k] ? '性質：' + run.props[k] : '性質：？';
+    const bpN = nextBlueprint();
+    const prop = (run.known[k] || debugAnswers) ? '性質：' + run.props[k] + (debugAnswers && !run.known[k] ? '（答え）' : '') : '性質：？';
+    if (debugAnswers && bpN && bpN.need.includes(run.props[k])) b.style.outline = '3px solid #3cbcfc';
     b.innerHTML = MATS[k].name + (MATS[k].oden ? '（¥100）' : '×' + have) + '<br><small>' + prop + '</small>';
     b.onclick = () => {
       const c = synthSel.filter((x) => x === k).length;
@@ -793,7 +870,7 @@ function doSynth() {
 }
 function openRumors() {
   closePanels(); $('rumorPanel').classList.add('show');
-  $('rumorList').innerHTML = run.rumors.length ? run.rumors.map((r) => '<div class="rumor"><b>' + SOURCE_NAME[r.source] + '</b>「' + r.line + '」</div>').join('') : '<div class="rumor">まだ何も聞いていない。お客さんや街の人の話をよく聞こう。</div>';
+  $('rumorList').innerHTML = run.rumors.length ? run.rumors.map((r) => '<div class="rumor"><b>' + SOURCE_NAME[r.source] + '</b>「' + r.line + '」' + (debugAnswers ? (r.truth ? ' <span style="color:#58d854">○本当</span>' : ' <span style="color:#f87878">×ウソ（' + MATS[r.mat].name + 'は' + run.props[r.mat] + '）</span>') : '') + '</div>').join('') : '<div class="rumor">まだ何も聞いていない。お客さんや街の人の話をよく聞こう。</div>';
 }
 
 // =====================================================================
@@ -819,8 +896,9 @@ function startStage(kaiju) {
   setPhase('street'); closePanels(); resetInputs();
   const zones = kaiju ? [{ x: 0, waves: [] }] : [{ x: 0, waves: [waveFor(0)] }, { x: 520, waves: [waveFor(1), waveFor(2)] }];
   st = { p: newPlayer(), enemies: [], shots: [], drops: [], camX: 0, zones, zone: 0, wave: -1, locked: true, camLock: 0, spawnQ: [], combo: 0, comboT: 0, goT: 0, cleared: false, finText: 0, kaiju: null, helpers: [], hazards: [] };
+  $('btnAttack').textContent = (isBuilt('tire') && isBuilt('wing')) ? '撃つ' : '投げる';
   if (kaiju) startKaiju();
-  else { startZone(0); showToast(playerStats().cart ? '屋台で出撃だ！' : 'おでんの具で追い払え！', 1500); }
+  else { startZone(0); showToast(playerStats().cart ? (playerStats().hover ? '空飛ぶ屋台、出撃！' : '屋台で出撃だ！') : 'おでんの具で追い払え！', 1500); }
 }
 function waveFor(i) {
   const n = 2 + Math.min(4, Math.floor(diff() + i * 0.6));
@@ -901,6 +979,7 @@ function streetUpdate() {
   if (p.hurtT > 0) p.hurtT--;
 
   if (p.hurtT > 0) p.pose = 'hurt';
+  else if (p.atkT > 0 && ps.cart && ps.hover) p.pose = 'stand';
   else if (p.atkT > 0) p.pose = p.step === 3 ? (p.atkT > 22 ? 'fin' : 'throw1') : (p.step === 2 ? 'throw2' : 'throw1');
   else if (p.z > 0) p.pose = 'jump';
   else if (mx || my) { p.walkT++; p.pose = Math.floor(p.walkT / 8) % 2 ? 'walk1' : 'walk0'; }
@@ -925,7 +1004,9 @@ function streetUpdate() {
 
 function doAttack(step) {
   const p = st.p, f = p.face, ps = p.ps;
-  const mz = ps.cart ? 44 : 30, ox = ps.cart ? 40 : 14;
+  const fly = ps.cart && ps.hover;
+  const mz = fly ? 40 : ps.cart ? 44 : 30, ox = fly ? 72 : ps.cart ? 40 : 14;
+  if (fly) { p.muzzle = 8; SE.fire(); }
   const base = { x: p.x + f * ox, y: p.y, z: p.z + mz, face: f, ox };
   const bonus = run.dmgBonus;
   if (step === 1) {
@@ -1287,7 +1368,8 @@ function renderShop() {
       else drawImg(SPR['p_' + c.id + '_' + (Math.floor(c.t / 8) % 2)], c.x, GROUND - 134, c.state === 'leave');
     }
     if (s.event) { const e = s.event; drawImg(SPR['p_' + e.def.who + '_' + (e.state === 'talk' ? 0 : Math.floor(e.t / 8) % 2)], e.x, GROUND - 134, e.state === 'leave'); }
-    for (const c of s.seats) if (c && c.state === 'sit') renderOrder(c);
+    for (const c of s.seats) if (c && c.state === 'sit' && c.order) renderOrder(c);
+    renderChat();
   }
   for (const q of particles) {
     if (q.coin) drawImg(SPR.coin, q.x, q.y);
@@ -1424,13 +1506,21 @@ function drawPlayer() {
   const p = st.p, cam = st.camX;
   if (p.inv > 0 && frame % 4 < 2 && p.dashT === 0) return;
   if (p.ps.cart) {
-    const sm = SPR.stallSmall, sx = p.x - 75 - cam, sy = p.y - sm.h - p.z, flip = p.face < 0;
+    const fly = p.ps.hover;
+    const sm = SPR.stallSmall, sx = p.x - 75 - cam, sy = p.y - sm.h - p.z - (fly ? 16 + Math.round(Math.sin(frame / 10) * 2) : 0), flip = p.face < 0;
+    if (fly) { // 砲台と砲口の光
+      const bx = flip ? sx - 14 : sx + 150;
+      ctx.fillStyle = P.d; ctx.fillRect(Math.round(bx), Math.round(sy + 50), 14, 8); ctx.fillStyle = P.e; ctx.fillRect(Math.round(bx), Math.round(sy + 50), 14, 2);
+      if (p.muzzle > 0) { p.muzzle--; ctx.fillStyle = P.y; ctx.fillRect(Math.round(flip ? bx - 8 : bx + 14), Math.round(sy + 48), 8, 12); ctx.fillStyle = P.w; ctx.fillRect(Math.round(flip ? bx - 5 : bx + 14), Math.round(sy + 51), 5, 6); }
+      // プロペラの風
+      if (frame % 8 < 4) { ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(Math.round(sx + 20), Math.round(p.y - 6), 110, 2); }
+    }
     drawImg(sm.back, sx, sy, flip);
     drawImg(SPR['oji_' + (p.pose === 'fin' ? 'fin' : p.pose.startsWith('throw') ? p.pose : 'stand')], p.x - 16 - cam + (flip ? 14 : -14), sy + 22, flip);
     drawImg(sm.front, sx, sy, flip);
     drawStallMods(sx, sy, 0.5, flip);
     if (p.dashT > 0) for (let i = 0; i < 3; i++) { ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillRect(Math.round(sx + (flip ? 150 : -20) + i * 6 * -p.face), Math.round(sy + 30 + i * 12), 18, 3); }
-    if (p.pose === 'fin' && !p.ps.missile) ctx.drawImage(SPR.bigChikuwa.img, Math.round(p.x - 20 - cam), Math.round(sy - 14));
+    if (p.pose === 'fin' && !p.ps.missile && !fly) ctx.drawImage(SPR.bigChikuwa.img, Math.round(p.x - 20 - cam), Math.round(sy - 14));
     return;
   }
   drawImg(SPR['oji_' + p.pose], p.x - 16 - cam, p.y - 58 - p.z, p.face < 0);
@@ -1555,6 +1645,11 @@ function init() {
   $('againBtn').onclick = toTitle;
   $('skipBtn').onclick = () => { if (run) { run.skew += 60000; showToast('時間を1分進めた', 900); } resumeGame(); };
   $('debugBtn').onclick = () => { debugOn = !debugOn; $('debugBtn').textContent = '入力表示：' + (debugOn ? 'オン' : 'オフ'); $('inputDebug').style.display = debugOn ? 'block' : 'none'; };
+  $('answerBtn').onclick = () => {
+    debugAnswers = !debugAnswers; $('answerBtn').textContent = '（デバッグ）合成の答え：' + (debugAnswers ? 'オン' : 'オフ');
+    if ($('synthPanel').classList.contains('show')) renderMatList();
+    if ($('rumorPanel').classList.contains('show')) openRumors();
+  };
   $('toSynth').onclick = openSynth; $('toRumor').onclick = openRumors;
   $('toSortie').onclick = () => { $('fade').style.opacity = 1; setTimeout(() => { startStage(false); $('fade').style.opacity = 0; }, 400); };
   $('synthBack').onclick = openBaseMenu; $('rumorBack').onclick = openBaseMenu;
