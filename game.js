@@ -1,8 +1,8 @@
-// おでん要塞（仮） 試作その14
+// おでん要塞（仮） 試作その15
 // お昼：迷惑客をおでんで追い払いながら営業（さりげない人助け）→ 宇宙人襲来 → 生身のおじさんがベルトスクロールで戦う
 'use strict';
 
-const VERSION = 'proto-14';
+const VERSION = 'proto-15';
 let W = 400; const H = 216;
 
 // ---------- パレット ----------
@@ -497,7 +497,7 @@ function startShopStage() {
   st.p.inStall = true; st.p.x = IN_X; st.p.y = 178; st.p.face = 1;
   for (let i = 0; i < 2; i++) { const c = newShopCustomer(); if (c) { c.x = c.seat; c.y = SEAT_Y; c.state = 'wait'; } }
   $('btnAttack').textContent = '投げる';
-  showToast('お昼の営業開始！迷惑客は屋台の中からおでんで撃退！（上下で狙う・遠くの客は「屋台を出る」で追え）', 3200);
+  showToast('お昼の営業開始！迷惑客には自動で狙いが付く。おでんを山なりに投げて撃退！口を開けた瞬間に入れると一発（遠くの客は「屋台を出る」で追え）', 3600);
 }
 const shopFrac = () => Math.min(1, elapsed() / run.shopEnd);
 const repMul = () => 0.6 + st.rep * 0.2;
@@ -643,7 +643,7 @@ const heavyHit = (s) => s.kind === 'big' || s.charged;
 function kasuHit(e, s) {
   if (e.gone) return;
   if (e.kasu === 'isuwari' && !heavyHit(s)) { e.flash = 4; SE.clank(); if (!e.toldHeavy) { e.toldHeavy = true; floaters.push({ text: 'びくともしない！（溜め攻撃で）', x: e.x - st.camX, y: e.y - 70, life: 70, col: 'c' }); } return; }
-  e.hp -= s.dmg / power() * (s.charged ? 1.5 : 1); e.flash = 6; SE.hit(); hitstop = Math.max(hitstop, 2);
+  e.hp -= s.dmg / power() * (s.charged ? 1.5 : 1) * (s.kind === 'lob' && !s.charged ? 0.5 : 1); e.flash = 6; SE.hit(); hitstop = Math.max(hitstop, 2); // 体に当てるより、口に入れるほうがずっと効く
   for (let i = 0; i < 5; i++) particles.push({ x: e.x, y: e.y - 30, vx: rand(-2, 2), vy: rand(-2.5, 0), life: 16, col: 'w', world: true });
   if (e.hp <= 0) { kasuFlee(e, true); return; }
   if (e.big) { if (heavyHit(s)) { e.state = 'stun'; e.t = 0; } return; }
@@ -659,6 +659,7 @@ function updateKasu(e) {
   if (e.state === 'stun') { e.x += e.vx; e.vx *= 0.85; if (e.t > (e.big ? 40 : 30)) { e.state = 'walk'; e.t = 0; } return; }
   const moveTo = (tx, ty, sp) => { const dx = tx - e.x, dy = ty - e.y; e.x += Math.sign(dx) * Math.min(Math.abs(dx), sp); e.y += Math.sign(dy) * Math.min(Math.abs(dy), sp * 0.7); e.face = dx < -0.5 ? -1 : dx > 0.5 ? 1 : e.face; return Math.abs(dx) < 2 && Math.abs(dy) < 2; };
   const spd = K.spd;
+  if (e.state === 'walk' && e.t % 170 === 90 && e.kasu !== 'thief') kasuSay(e); // 歩きながらも文句を言う（口が開く）
   switch (e.kasu) {
     case 'donari': // 席の近くで怒鳴る。お客さんが落ち着いて食べられない
       if (e.state === 'walk') { if (moveTo(SEATS[2] + 48, LANE_TOP + 24, spd)) { e.state = 'yell'; e.t = 0; kasuSay(e); } }
@@ -747,9 +748,69 @@ function helpDone(h, ok) {
     if (h.id === 'jiisan') { run.money += 50; floaters.push({ text: 'ポチ袋（50円）', x: (c ? c.x : W / 2) - st.camX, y: 90, life: 80, col: 'y' }); }
   } else if (c) custLeave(c, false, { jk: '…（怖くて帰っちゃった）', jiisan: 'ぐぬぬ…', drunk: '……財布がない…' }[h.id]);
 }
-// ---------- 営業の進行 ----------
+// ---------- 山なりの投げ：迷惑客に自動で狙いが付き、間のお客さんを飛び越える ----------
+// 怒鳴ったり、しゃべったりして口が開いている瞬間に入ると「もがっ！」で一発撃退
+function kasuMouth(e) {
+  if (e.gone || e.state === 'stun' || e.kasu === 'thief') return false; // ひったくりはマスクで口が見えない
+  if (e.state === 'yell') return e.t % 90 < 34;
+  if (e.state === 'film') return e.t % 120 < 40;
+  if (e.state === 'shout') return e.t < 44;
+  if (e.kasu === 'drunk' && e.tossT > 0) return true;
+  return e.sayT > 58;
+}
+function throwRangeX() { return st.p.inStall ? STALL_FRONT + THROW_RANGE : st.p.x + st.p.face * 230; }
+// 狙う迷惑客：上下で選んだ列にいちばん近い、届く範囲の迷惑客
+function shopLockTarget() {
+  const p = st.p, maxX = throwRangeX();
+  let best = null, bs = 1e9;
+  for (const e of st.enemies) {
+    if (!e.kasu || e.gone || e.state === 'launch') continue;
+    if (p.inStall ? e.x > maxX : (e.x - p.x) * p.face < -10 || Math.abs(e.x - p.x) > 230) continue;
+    const sc = Math.abs(e.y - p.y) * 3 + Math.abs(e.x - p.x) * 0.25 - (kasuMouth(e) ? 30 : 0);
+    if (sc < bs) { bs = sc; best = e; }
+  }
+  return best;
+}
+function shopThrow(step, chargeLv) {
+  const p = st.p, f = p.face, bonus = power(), wid = WEAPON_IDS[p.weapon || 0];
+  const tgt = shopLockTarget();
+  const heavy = step === 3 || chargeLv > 0;
+  p.atkT = heavy ? 26 : step === 2 ? 14 : 12; heavy ? SE.throw3() : SE.throw1();
+  if (heavy) { st.finText = chargeLv ? 0 : 60; if (chargeLv) st.chargeText = { text: chargeLv === 2 ? '超特大ちくわ、山なり投げ！' : '特大ちくわ、山なり投げ！', t: 70 }; }
+  p.atkMax = p.atkT; p.heavyThrow = heavy;
+  const n = step === 2 ? 2 : 1;
+  // おじさんの手から投げる（屋台の中なら、カウンターの上の手の高さから）
+  const hx = p.inStall ? IN_X + 12 : p.x + f * 10, hz = p.inStall ? p.y - (COUNTER_Y - 36) : 56;
+  for (let i = 0; i < n; i++) {
+    const s = { kind: 'lob', ing: heavy ? 'big' : wid, x: hx, y: p.y, z: hz, x0: hx, y0: p.y, z0: hz, t: 0, delay: 6 + i * 7, tgt, dmg: (heavy ? 3 * (chargeLv === 2 ? 2.4 : chargeLv ? 1.5 : 1) : 1) * bonus, charged: chargeLv || (heavy ? 1 : 0), big: heavy, scale: chargeLv === 2 ? 2 : heavy ? 1.4 : 1, life: 999, hit: new Set(), face: f, rot: 0 };
+    if (!tgt) { s.tx = p.inStall ? Math.min(throwRangeX(), p.x + 160) : p.x + f * 160; s.ty = p.y; }
+    st.shots.push(s);
+  }
+}
+function updateLob(s) {
+  const e = s.tgt && !s.tgt.gone ? s.tgt : null;
+  if (e) { s.tx = e.x; s.ty = e.y + 0.1; s.tz = 46; } else { s.tz = s.tz ?? 0; }
+  if (s.T === undefined) { const d = Math.abs(s.tx - s.x0); s.T = Math.round(Math.max(20, Math.min(46, d / 4.5))); s.H = 30 + d * 0.12; }
+  s.t++;
+  const u = Math.min(1, s.t / s.T);
+  s.x = s.x0 + (s.tx - s.x0) * u; s.y = s.y0 + (s.ty - s.y0) * u; s.z = s.z0 + ((s.tz || 0) - s.z0) * u + 4 * s.H * u * (1 - u); s.rot += 0.35;
+  if (u < 1) return;
+  s.life = 0;
+  if (!e) { for (let i = 0; i < 6; i++) particles.push({ x: s.x, y: s.y - 2, vx: rand(-1.5, 1.5), vy: rand(-2, -0.5), life: 14, col: 'Y', world: true }); SE.plop(); return; }
+  if (kasuMouth(e)) { // 口に入った！
+    e.flash = 8; hitstop = Math.max(hitstop, 6); shake = 10; SE.success();
+    floaters.push({ text: 'もがっ！！', x: e.x - st.camX, y: e.y - 74, life: 70, col: 'o' });
+    for (let i = 0; i < 14; i++) particles.push({ x: e.x, y: e.y - 50, vx: rand(-2.5, 2.5), vy: rand(-3, 0), life: 22, col: pick(['w', 'y', 'o']), world: true });
+    if (e.big) { e.hp -= s.dmg / power() * 3; kasuSay(e, pick(['あっつ！あっつい！！', 'んぐっ…！おいしい…じゃなくて！'])); if (e.hp <= 0) kasuFlee(e, true); else { e.state = 'stun'; e.t = 0; } }
+    else { kasuSay(e, pick(['もがもがっ！？', 'あふっ、あっふい！', '…うまい。帰ります', 'はふっ…！'])); kasuFlee(e, true); }
+    st.mouthKO = (st.mouthKO || 0) + 1;
+    return;
+  }
+  kasuHit(e, s);
+}
 function shopTick() {
   const f = shopFrac();
+  st.lockT = st.inv ? null : shopLockTarget();
   if (st.inv) { invasionTick(); return; }
   if (st.downT > 0) st.downT--;
   updateAway();
@@ -804,7 +865,10 @@ function drawShopStall() {
     const side = p.hurtT > 0 || p.atkT > 0 || p.pose === 'fin';
     const headTop = COUNTER_Y - 31 - (p.atkT > 0 ? 2 : 0);
     ctx.save(); ctx.beginPath(); ctx.rect(STALL_L - cam, 0, STALL_W, STALL_FRONT_BOTTOM); ctx.clip();
-    if (side) drawOji(p.hurtT > 0 ? 'hurt' : p.pose.startsWith('throw') || p.pose === 'fin' ? p.pose : 'throw1', IN_X - cam, headTop);
+    if (side) {
+      drawOji(p.hurtT > 0 ? 'hurt' : p.pose.startsWith('throw') || p.pose === 'fin' ? p.pose : 'throw1', IN_X - cam, headTop);
+      if (p.pose === 'throw1') drawIngShot(WEAPON_IDS[p.weapon || 0], IN_X - 7 - cam, headTop + 2, 1, -0.4); // 振りかぶった手に、おでんの具
+    }
     else {
       const worry = st.awayT > 0 || st.enemies.some((e) => !e.gone && (e.state === 'sit' || e.state === 'yell' || e.state === 'film'));
       const serving = st.serveCd > 10;
@@ -904,6 +968,14 @@ function drawKasu(e) {
 }
 function drawKasuOver(e, fx0, y) {
   const fx = Math.round(fx0);
+  // 狙い（屋台から自動で狙いが付く）。口が開いた瞬間は「今！」
+  if (st.shopMode && !e.gone && st.lockT === e) {
+    const open = kasuMouth(e), r = open ? 9 + Math.sin(frame / 3) * 2 : 8, cy = Math.round(y + 8);
+    ctx.strokeStyle = open ? P.y : 'rgba(255,80,80,.9)'; ctx.lineWidth = open ? 2 : 1;
+    ctx.beginPath(); ctx.arc(fx, cy, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = ctx.strokeStyle; ctx.fillRect(fx - r - 3, cy, 4, 1); ctx.fillRect(fx + r, cy, 4, 1); ctx.fillRect(fx, cy - r - 3, 1, 4); ctx.fillRect(fx, cy + r, 1, 4);
+    if (open && frame % 16 < 11) text('今！口に！', fx, cy - r - 9, 8, 'y');
+  } else if (st.shopMode && !e.gone && kasuMouth(e) && frame % 20 < 10) text('あー', fx + 10, Math.round(y + 2), 7, 'w');
   if (!e.gone) { // 迷惑客の印（頭の上で揺れる怒りマーク）
     const ax = fx + 2, ay = Math.round(y - 8 + Math.sin(frame / 8) * 1.5);
     ctx.fillStyle = P.w; ctx.fillRect(ax - 1, ay - 1, 11, 11);
@@ -1198,11 +1270,12 @@ function streetUpdate() {
   if (p.dashT > 0) { p.dashT--; p.x += p.face * 6; }
   else { p.x += mx * sp; p.y += my * sp * 0.6; }
   if (mx && p.atkT === 0 && p.dashT === 0) p.face = mx;
-  p.y = Math.max(LANE_TOP, Math.min(LANE_BOT, p.y));
+  if (!st.city) p.y = Math.max(LANE_TOP, Math.min(LANE_BOT, p.y));
   const half = ps.cart ? 50 : 14;
-  const minX = st.city ? half : (st.locked ? st.camLock : st.camX) + half, maxX = st.city ? AREA_W - half : (st.locked ? st.camLock : st.camX) + W - half;
+  const minX = st.city ? half : (st.locked ? st.camLock : st.camX) + half, maxX = st.city ? ROW_W - half : (st.locked ? st.camLock : st.camX) + W - half;
   p.x = Math.max(minX, Math.min(maxX, p.x));
   if (st.shopMode) shopMove(p, mx, my);
+  if (st.city) cityMove(p, mx, my, sp);
   // ジャンプ（エンジンがあればダッシュ、プロペラがあれば長く浮く）
   if (input.jumpPressed && p.hurtT === 0) {
     if (ps.dash && p.z === 0 && p.dashT === 0) { p.dashT = 14; p.inv = Math.max(p.inv, 16); SE.jump(); }
@@ -1234,6 +1307,7 @@ function streetUpdate() {
 
   if (p.hurtT > 0) p.pose = 'hurt';
   else if (p.atkT > 0 && ps.cart && ps.hover) p.pose = 'stand';
+  else if (p.atkT > 0 && st.shopMode) p.pose = p.atkT > (p.atkMax || 12) - 6 ? (p.heavyThrow ? 'fin' : 'throw1') : 'throw2';
   else if (p.atkT > 0) p.pose = p.step === 3 ? (p.atkT > 22 ? 'fin' : 'throw1') : (p.step === 2 ? 'throw2' : 'throw1');
   else if (p.z > 0) p.pose = 'jump';
   else if (mx || my) { p.walkT++; p.pose = 'walk' + (Math.floor(p.walkT / 7) % 4); }
@@ -1247,7 +1321,7 @@ function streetUpdate() {
   if (st.shopMode) shopTick();
   if (st.city) cityUpdate();
 
-  if (st.city) st.camX += (Math.max(0, Math.min(AREA_W - W, p.x - W / 2)) - st.camX) * 0.15;
+  if (st.city) st.camX += (Math.max(0, Math.min(ROW_W - W, p.x - W / 2)) - st.camX) * 0.15;
   else if (st.locked) st.camX += (st.camLock - st.camX) * 0.1;
   else if (!st.cleared) {
     st.camX += (Math.max(st.camX, p.x - W * 0.45) - st.camX) * 0.1;
@@ -1269,6 +1343,7 @@ function doAttack(step) {
   const base = { x: p.x + f * ox, y: p.y, z: p.z + mz, face: f, ox };
   const bonus = power();
   const wid = WEAPON_IDS[p.weapon || 0];
+  if (st.shopMode) { shopThrow(step, 0); return; } // 営業：迷惑客に山なりで投げる
   if (wid !== 'chikuwa') { doAttackOther(step, wid, base, f, bonus); return; }
   if (step === 1) {
     p.atkT = 12; SE.throw1();
@@ -1296,6 +1371,7 @@ function updateShots() {
     if (s.fromStall === undefined) { s.fromStall = !!(st.shopMode && st.p.inStall); if (s.fromStall) s.maxX = STALL_FRONT + THROW_RANGE * (s.charged ? 1.4 : 1); }
     if (s.fromStall && s.x > s.maxX && s.kind !== 'meteor') { s.life = 0; particles.push({ x: s.x, y: s.y - 4, vx: 0, vy: -1, life: 14, col: 'E', world: true }); continue; }
     if (s.delay > 0) { s.delay--; if (s.ox !== undefined) s.x = st.p.x + s.face * s.ox; if (s.kind === 'big') s.y = st.p.y; continue; }
+    if (s.kind === 'lob') { updateLob(s); continue; }
     if (s.kind === 'egg' || s.kind === 'meteor') {
       s.x += s.vx; s.z += s.vz; s.vz -= s.kind === 'egg' ? 0.22 : 0; s.life--;
       if (s.z <= 0) { s.life = 0; explodeAt(s.x, s.y, s.r, s.dmg, s.face); }
@@ -1403,7 +1479,8 @@ function updateEnemies() {
     else if (e.type === 'bomb') updateBomber(e, spd);
     else updateBrawler(e, spd, half);
     if (e.state === 'walk') for (const o of st.enemies) if (o !== e && o.state !== 'dead' && Math.abs(o.x - e.x) < 14 && Math.abs(o.y - e.y) < 6) e.y += e.y < o.y ? -0.6 : 0.6;
-    e.y = Math.max(LANE_TOP, Math.min(LANE_BOT, e.y));
+    if (e.band) { e.y = Math.max(e.band[0], Math.min(e.band[1], e.y)); e.x = Math.max(e.bx[0], Math.min(e.bx[1], e.x)); }
+    else e.y = Math.max(LANE_TOP, Math.min(LANE_BOT, e.y));
   }
   st.enemies = st.enemies.filter((e) => !(e.state === 'dead' && e.t > 30));
   if (st.locked && !st.kaiju && !st.shopMode && st.spawnQ.length === 0 && st.enemies.length === 0) nextWave();
@@ -1874,6 +1951,7 @@ function chargedAttack(lv) {
   const wid = WEAPON_IDS[p.weapon || 0];
   const pw = power() * (lv === 2 ? 2.4 : 1.5);
   p.atkT = 28; p.step = 3; p.window = 0; p.buffered = false; hitstop = Math.max(hitstop, 4); shake = lv === 2 ? 16 : 9; SE.throw3();
+  if (st.shopMode) { shopThrow(3, lv); return; }
   st.chargeText = { text: CHARGE_NAMES[wid][lv - 1] + '！', t: 70 };
   if (wid === 'chikuwa') {
     st.shots.push({ ...base, kind: 'big', vx: f * (lv === 2 ? 7.5 : 6), dmg: 3 * pw, life: 90, hit: new Set(), lane: lv === 2 ? 24 : 16, pierce: true, knock: true, rot: 0, charged: lv, scale: lv === 2 ? 2.2 : 1.4 });
@@ -2880,14 +2958,16 @@ function renderStreet() {
   const cam = Math.round(st.camX), bx = -(((cam % 640) + 640) % 640), z = st.zoom || 1;
   // 引きのカット（怪獣の全身を見せる）：地面の高さはそのままで、世界を縮めて描く
   if (z < 1) { ctx.fillStyle = P.C; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#585858'; ctx.fillRect(0, 196, W, H - 196); ctx.save(); ctx.translate(0, Math.round(200 * (1 - z))); ctx.scale(z, z); }
-  if (st.city) ctx.drawImage(bgArea[st.area], -cam, 0);
+  // 街：学校の中では上下にもスクロール。奥（手前）の通りへ移るときは画面ごとスライド
+  const TR = st.city && st.trans && st.trans.snap ? st.trans : null, trU = TR ? easeIO(TR.t / 26) : 0;
+  if (st.city) { ctx.save(); ctx.translate(0, (TR ? TR.dir * H * (1 - trU) : 0) - Math.round(st.camY)); drawCityBg(); }
   else for (let x = bx; x < W / z + 1; x += 640) ctx.drawImage(bgStreet, x, 0);
   if (st.mod && st.mod.tint) { ctx.fillStyle = st.mod.tint; ctx.fillRect(0, 0, W, H); }
   if (st.shopMode) drawShopStall();
-  else if (!st.p.ps.cart && (!st.city || st.area === STALL_AREA)) { // 置いてきた屋台
-    const sm = SPR.stallSmall;
-    drawImg(sm.back, 30 - cam, LANE_TOP - sm.h + 4); drawImg(sm.front, 30 - cam, LANE_TOP - sm.h + 4);
-    drawStallMods(30 - cam, LANE_TOP - sm.h + 4, 0.5, false);
+  else if (!st.p.ps.cart && (!st.city || st.row === 1)) { // 置いてきた屋台
+    const sm = SPR.stallSmall, sx = (st.city ? gX(areaInfo(STALL_AREA), 30) : 30) - cam;
+    drawImg(sm.back, sx, LANE_TOP - sm.h + 4); drawImg(sm.front, sx, LANE_TOP - sm.h + 4);
+    drawStallMods(sx, LANE_TOP - sm.h + 4, 0.5, false);
   }
   const shadow = (x, y, w) => { ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(Math.round(x - w / 2 - cam), Math.round(y - 2), w, 4); ctx.fillRect(Math.round(x - w / 2 + 2 - cam), Math.round(y - 3), w - 4, 6); };
   const k = st.kaiju;
@@ -2919,7 +2999,11 @@ function renderStreet() {
   drawSupport();
   for (const f of floaters) text(f.text, Math.round(Math.min(W - 40, Math.max(40, f.x))), Math.round(f.y), 10, f.col);
   if (st.goT > 0 && frame % 40 < 26) text('GO →', W - 60, 70, 18, 'y');
-  if (st.city) drawCityOverlay();
+  if (st.city) {
+    drawCityOverlay(); ctx.restore();
+    if (TR) ctx.drawImage(TR.snap, 0, Math.round(-TR.dir * H * trU));
+    else if (st.trans && !st.trans.snap) { const c = canvas(cv.width, cv.height); c.getContext('2d').drawImage(cv, 0, 0); st.trans.snap = c; }
+  }
   if (st.inv) {
     ctx.drawImage(SPR.ufoBig.img, Math.round(W / 2 - 126), Math.round(st.inv.ufoY), 252, 126);
     if (st.inv.t > 170 && frame % 6 < 3) { ctx.fillStyle = 'rgba(184,248,24,.22)'; ctx.fillRect(W / 2 - 50, st.inv.ufoY + 120, 100, H - st.inv.ufoY - 120); }
@@ -2947,7 +3031,7 @@ function drawPlayer() {
     if (p.pose === 'fin' && !p.ps.missile && !fly) ctx.drawImage(SPR.bigChikuwa.img, Math.round(p.x - 20 - cam), Math.round(sy - 14));
     return;
   }
-  { const s = SPR['oji_' + p.pose] || SPR.oji_stand; drawImg(s, p.x - s.w / 2 - cam, p.y - s.h + 1 - p.z, p.face < 0); }
+  { const s = SPR['oji_' + p.pose] || SPR.oji_stand; drawImg(s, p.x - s.w / 2 - cam, p.y - s.h + 1 - p.z, p.face < 0); if (st.shopMode && p.pose === 'throw1') drawIngShot(WEAPON_IDS[p.weapon || 0], p.x - p.face * 7 - cam, p.y - 58 - p.z, 1, -0.4); }
   if (p.pose === 'fin' && !p.ps.missile) ctx.drawImage(SPR.bigChikuwa.img, Math.round(p.x - 20 - cam), Math.round(p.y - 76 - p.z));
 }
 function drawEnemy(e) {
@@ -2996,6 +3080,13 @@ function drawEnemy(e) {
 }
 function drawShot(s) {
   if (s.delay > 0) return;
+  if (s.kind === 'lob') { // 山なりのおでん（地面に影）
+    const x = Math.round(s.x - st.camX);
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x - 5, Math.round(s.y - 1), 10, 2);
+    if (s.ing === 'big') { const sc = s.scale || 1.4; ctx.save(); ctx.translate(x, Math.round(s.y - s.z)); ctx.rotate(s.rot); ctx.drawImage(SPR.bigChikuwa.img, -20 * sc / 1.4, -8 * sc / 1.4, 40 * sc / 1.4, 16 * sc / 1.4); ctx.restore(); }
+    else drawIngShot(s.ing, x, s.y - s.z, 1, s.rot);
+    return;
+  }
   const x = Math.round(s.x - st.camX), y = Math.round(s.y - s.z);
   if (s.kind === 'daikon') { drawIngShot('daikon', x, y, 1.1, s.rot); ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(x - 6, Math.round(s.y - 1), 12, 2); return; }
   if (s.kind === 'konnyaku') { drawIngShot('konnyaku', x, y, 1.0, frame * 0.2); ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(x - 6, Math.round(s.y - 1), 12, 2); return; }
