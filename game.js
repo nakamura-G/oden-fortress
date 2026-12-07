@@ -2,7 +2,7 @@
 // お昼：迷惑客をおでんで追い払いながら営業（さりげない人助け）→ 宇宙人襲来 → 生身のおじさんがベルトスクロールで戦う
 'use strict';
 
-const VERSION = 'proto-15';
+const VERSION = 'proto-15.1';
 let W = 400; const H = 216;
 
 // ---------- パレット ----------
@@ -512,7 +512,7 @@ function shopExit() {
   if (st && st.city) { cityReturn(); return; }
   const p = st && st.p; if (!st || !st.shopMode || st.inv || !p) return;
   if (p.inStall) {
-    p.inStall = false; p.x = STALL_DOOR_X; p.y = STALL_DOOR_Y; p.face = 1; p.autoReturn = false; SE.jump();
+    p.inStall = false; p.x = STALL_DOOR_X; p.y = STALL_DOOR_Y; p.face = 1; p.autoReturn = false; SE.jump(); st.norenT = 30;
     floaters.push({ text: pick(['ちょっと行ってくる！', '待てコラー！', 'すぐ戻る！']), x: p.x + 30, y: p.y - 70, life: 50, col: 'w' });
   } else p.autoReturn = true;
 }
@@ -526,7 +526,7 @@ function shopMove(p, mx, my) {
   if (p.x <= STALL_DOOR_X + 6 && (mx < 0 || p.autoReturn)) enterStall(p);
 }
 function enterStall(p) {
-  p.inStall = true; p.autoReturn = false; p.x = IN_X; p.face = 1; SE.plop();
+  p.inStall = true; p.autoReturn = false; p.x = IN_X; p.face = 1; SE.plop(); st.norenT = 30;
   // 長く空けていたら、お客さんにつつかれる
   if (st.awayT > 60 * 8) { const c = st.cust.find((c) => seated(c)); if (c) { say(c, pick(['大将、どこ行ってたんだい！', '遅いよ大将〜', 'おでん冷めちゃったよ']), 'r'); addRep(-0.1, c.x, c.y); } }
   st.awayT = 0;
@@ -775,14 +775,14 @@ function shopThrow(step, chargeLv) {
   const p = st.p, f = p.face, bonus = power(), wid = WEAPON_IDS[p.weapon || 0];
   const tgt = shopLockTarget();
   const heavy = step === 3 || chargeLv > 0;
-  p.atkT = heavy ? 26 : step === 2 ? 14 : 12; heavy ? SE.throw3() : SE.throw1();
-  if (heavy) { st.finText = chargeLv ? 0 : 60; if (chargeLv) st.chargeText = { text: chargeLv === 2 ? '超特大ちくわ、山なり投げ！' : '特大ちくわ、山なり投げ！', t: 70 }; }
+  p.atkT = heavy ? 22 : 10; heavy ? SE.throw3() : SE.throw1();
+  if (heavy) { if (chargeLv) st.chargeText = { text: chargeLv === 2 ? '超特大ちくわ、山なり投げ！' : '特大ちくわ、山なり投げ！', t: 70 }; }
   p.atkMax = p.atkT; p.heavyThrow = heavy;
-  const n = step === 2 ? 2 : 1;
+  const n = 1;
   // おじさんの手から投げる（屋台の中なら、カウンターの上の手の高さから）
   const hx = p.inStall ? IN_X + 12 : p.x + f * 10, hz = p.inStall ? p.y - (COUNTER_Y - 36) : 56;
   for (let i = 0; i < n; i++) {
-    const s = { kind: 'lob', ing: heavy ? 'big' : wid, x: hx, y: p.y, z: hz, x0: hx, y0: p.y, z0: hz, t: 0, delay: 6 + i * 7, tgt, dmg: (heavy ? 3 * (chargeLv === 2 ? 2.4 : chargeLv ? 1.5 : 1) : 1) * bonus, charged: chargeLv || (heavy ? 1 : 0), big: heavy, scale: chargeLv === 2 ? 2 : heavy ? 1.4 : 1, life: 999, hit: new Set(), face: f, rot: 0 };
+    const s = { kind: 'lob', ing: heavy ? 'big' : wid, x: hx, y: p.y, z: hz, x0: hx, y0: p.y, z0: hz, t: 0, delay: heavy ? 6 : 4, tgt, dmg: (heavy ? 3 * (chargeLv === 2 ? 2.4 : chargeLv ? 1.5 : 1) : 1) * bonus, charged: chargeLv || (heavy ? 1 : 0), big: heavy, scale: chargeLv === 2 ? 2 : heavy ? 1.4 : 1, life: 999, hit: new Set(), face: f, rot: 0 };
     if (!tgt) { s.tx = p.inStall ? Math.min(throwRangeX(), p.x + 160) : p.x + f * 160; s.ty = p.y; }
     st.shots.push(s);
   }
@@ -888,14 +888,16 @@ function drawShopStall() {
     else if (c.state === 'eat' || c.t > 60) drawImg(SPR.cup, c.x - 11 - cam, COUNTER_Y - 4);
   }
   for (const x of SEATS) drawImg(SPR.stool, x - 8 - cam, SEAT_Y + 2 - SEAT_UP);
-  // 狙っている列（屋台の中から届く範囲）
-  if (p.inStall) {
-    const y = Math.round(p.y);
-    ctx.fillStyle = 'rgba(255,255,255,.35)';
-    for (let x = STALL_FRONT + 4; x < STALL_FRONT + THROW_RANGE; x += 10) ctx.fillRect(Math.round(x - cam), y - 1, 5, 2);
-    ctx.fillStyle = P.y; ctx.fillRect(Math.round(STALL_FRONT + THROW_RANGE - cam), y - 4, 2, 8);
-    ctx.fillStyle = P.y; ctx.fillRect(Math.round(STALL_FRONT - 4 - cam), y - 3, 5, 6);
+  // 左の出入り口ののれん（出入りするとき、ぱさっと揺れる）
+  const nx = STALL_L + 1 - cam, ny = COUNTER_Y - 8, nt = st.norenT || 0;
+  if (nt > 0) st.norenT--;
+  for (let i = 0; i < 3; i++) {
+    const sw = nt > 0 ? Math.round(Math.sin((30 - nt) / 3 + i) * (nt / 30) * 7) : 0;
+    ctx.fillStyle = '#20308c'; ctx.beginPath(); ctx.moveTo(nx + i * 5, ny); ctx.lineTo(nx + i * 5 + 5, ny); ctx.lineTo(nx + i * 5 + 5 - sw, ny + 34); ctx.lineTo(nx + i * 5 - sw, ny + 34); ctx.fill();
+    ctx.fillStyle = '#fcfcfc'; ctx.fillRect(Math.round(nx + i * 5 + 1 - sw / 2), ny + 14, 3, 3);
   }
+  ctx.fillStyle = '#503000'; ctx.fillRect(nx - 1, ny - 2, 17, 2);
+  if (nt > 10) text('ぱさっ', nx + 14, ny - 4 - (30 - nt) / 2, 9, 'w');
 }
 // おでんの角鍋（カウンターの奥。具が顔を出して、湯気が立つ）
 function drawShopPot(cam) {
@@ -1307,7 +1309,7 @@ function streetUpdate() {
 
   if (p.hurtT > 0) p.pose = 'hurt';
   else if (p.atkT > 0 && ps.cart && ps.hover) p.pose = 'stand';
-  else if (p.atkT > 0 && st.shopMode) p.pose = p.atkT > (p.atkMax || 12) - 6 ? (p.heavyThrow ? 'fin' : 'throw1') : 'throw2';
+  else if (p.atkT > 0 && st.shopMode) p.pose = p.atkT > (p.atkMax || 10) - (p.heavyThrow ? 6 : 4) ? (p.heavyThrow ? 'fin' : 'throw1') : 'throw2';
   else if (p.atkT > 0) p.pose = p.step === 3 ? (p.atkT > 22 ? 'fin' : 'throw1') : (p.step === 2 ? 'throw2' : 'throw1');
   else if (p.z > 0) p.pose = 'jump';
   else if (mx || my) { p.walkT++; p.pose = 'walk' + (Math.floor(p.walkT / 7) % 4); }
@@ -1343,7 +1345,7 @@ function doAttack(step) {
   const base = { x: p.x + f * ox, y: p.y, z: p.z + mz, face: f, ox };
   const bonus = power();
   const wid = WEAPON_IDS[p.weapon || 0];
-  if (st.shopMode) { shopThrow(step, 0); return; } // 営業：迷惑客に山なりで投げる
+  if (st.shopMode) { shopThrow(1, 0); p.step = 0; p.window = 0; return; } // 営業：連撃なし。1回押すごとに具を1つ山なりに投げる
   if (wid !== 'chikuwa') { doAttackOther(step, wid, base, f, bonus); return; }
   if (step === 1) {
     p.atkT = 12; SE.throw1();
@@ -3140,7 +3142,7 @@ function renderHUD() {
     const nm = Object.values(run.mats).reduce((a, b) => a + b, 0);
     if (!st.shopMode) text('Lv' + run.lv + '　素材 ' + nm + '　¥' + run.money, 44, 40, 9, 'y', 'left');
     if (st.combo >= 2) text(st.combo + ' HIT', W - 50, 30, 14, 'y');
-    for (let i = 0; i < 3; i++) { ctx.fillStyle = i < p.step ? P.y : 'rgba(255,255,255,.25)'; ctx.fillRect(W - 76 + i * 14, 42, 10, 4); }
+    if (!st.shopMode) for (let i = 0; i < 3; i++) { ctx.fillStyle = i < p.step ? P.y : 'rgba(255,255,255,.25)'; ctx.fillRect(W - 76 + i * 14, 42, 10, 4); }
     const wid = WEAPON_IDS[p.weapon || 0];
     text('具：' + INGR_NAME[wid], W - 70, 54, 9, 'w', 'center');
     if (st.finText > 0 && !(st.chargeText && st.chargeText.t > 0)) text((p.ps.missile && wid === 'chikuwa') ? 'おでんミサイル発射！' : COMBO_NAMES[wid][2] + '！', W / 2, 52, 15, 'o');
