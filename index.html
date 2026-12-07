@@ -109,6 +109,10 @@
   .screen p { margin: 3px 16px; font-size: 14px; line-height: 1.55; }
   .menuBtn { margin: 6px; padding: 11px 26px; font-size: 17px; font-weight: bold; border: 3px solid #fcfcfc; border-radius: 10px; background: #a81000; color: #fcfcfc; }
   .menuBtn.sub { background: #303030; font-size: 14px; padding: 8px 18px; }
+  .dbgRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px; font-size: 11px; opacity: .9; }
+  .dbgRow span { width: 100%; text-align: center; }
+  .menuBtn.dbg { margin: 2px; padding: 6px 10px; font-size: 12px; }
+  #btnAttack.ready { box-shadow: 0 0 14px 4px rgba(255,208,64,.85); border-color: #ffd040; }
   .tRow { display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; justify-content: center; }
   .tRow input { width: 80px; font-size: 20px; padding: 6px; border-radius: 8px; border: 2px solid #fcfcfc; background: #202020; color: #fcfcfc; text-align: center; -webkit-user-select: text; user-select: text; }
   .preset { padding: 6px 10px; font-size: 13px; border: 2px solid #bcbcbc; border-radius: 8px; background: #303030; color: #fcfcfc; }
@@ -199,7 +203,7 @@
 
 <div class="screen show" id="titleScreen">
   <h1>おでん要塞（仮）</h1>
-  <p style="font-size:12px;opacity:.75">試作その17（デバッグ版：短い時間でも最後まで遊べる）</p>
+  <p style="font-size:12px;opacity:.75">試作その18（デバッグ版：短い時間でも最後まで遊べる）</p>
   <p>移動時間を入力してください</p>
   <div class="tRow">
     <input id="tMin" type="number" inputmode="numeric" min="3" max="900" value="10"> <span>分</span>
@@ -220,7 +224,10 @@
   <button class="menuBtn sub" id="debugBtn">入力表示：オフ</button>
   <button class="menuBtn sub" id="answerBtn">（デバッグ）合成の答え：オフ</button>
   <button class="menuBtn sub" id="evolveBtn">（デバッグ）屋台を1段階進化させる</button>
-  <button class="menuBtn sub" id="skipBtn">（デバッグ）時間を1分進める</button>
+  <div class="dbgRow"><span>（デバッグ）時間を進める</span>
+    <button class="menuBtn sub dbg" data-skip="1">+1分</button><button class="menuBtn sub dbg" data-skip="5">+5分</button><button class="menuBtn sub dbg" data-skip="10">+10分</button><button class="menuBtn sub dbg" data-skip="30">+30分</button></div>
+  <div class="dbgRow"><span>（デバッグ）場面へ飛ぶ</span>
+    <button class="menuBtn sub dbg" data-jump="invade">営業を終える</button><button class="menuBtn sub dbg" data-jump="sky">大空</button><button class="menuBtn sub dbg" data-jump="kaiju">怪獣の直前</button><button class="menuBtn sub dbg" data-jump="air">怪獣と空中戦</button></div>
   <button class="menuBtn sub" id="restartBtn">タイトルにもどる</button>
 </div>
 
