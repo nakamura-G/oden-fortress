@@ -2,7 +2,7 @@
 // お昼：迷惑客をおでんで追い払いながら営業（さりげない人助け）→ 宇宙人襲来 → 生身のおじさんがベルトスクロールで戦う
 'use strict';
 
-const VERSION = 'proto-11';
+const VERSION = 'proto-11.1';
 let W = 400; const H = 216;
 
 // ---------- パレット ----------
@@ -356,28 +356,38 @@ function setupInput() {
   document.addEventListener('contextmenu', stop);
   document.addEventListener('dblclick', stop);
 
+  // 左スティック：最初に触った場所が中心（指を動かしても中心はずれない）
   const zone = $('stickZone'), base = $('stickBase'), knob = $('stickKnob');
-  let stickId = null, ox = 0, oy = 0;
+  let stickId = null, ox = 0, oy = 0, sdx = 0, sdy = 0;
   const R = 44;
+  const showStick = (on) => { base.style.display = knob.style.display = on ? 'block' : 'none'; };
+  const endStickNow = () => {
+    if (stickId !== null) { try { zone.releasePointerCapture(stickId); } catch (_) {} }
+    stickId = null; sdx = sdy = 0; showStick(false); updateStick(0, 0);
+  };
   zone.addEventListener('pointerdown', (e) => {
-    if (stickId !== null) return;
+    // 前の指の「離した」が届かなかったときも、新しく触った指で必ず操作できるようにする
+    if (stickId !== null && stickId !== e.pointerId) endStickNow();
     stickId = e.pointerId; ox = e.clientX; oy = e.clientY;
-    zone.setPointerCapture(e.pointerId);
-    base.style.display = knob.style.display = 'block';
+    try { zone.setPointerCapture(e.pointerId); } catch (_) {}
+    showStick(true);
     base.style.left = knob.style.left = ox + 'px'; base.style.top = knob.style.top = oy + 'px';
-    updateStick(0, 0);
+    sdx = sdy = 0; updateStick(0, 0);
   });
   zone.addEventListener('pointermove', (e) => {
     if (e.pointerId !== stickId) return;
-    let dx = e.clientX - ox, dy = e.clientY - oy;
-    const len = Math.hypot(dx, dy);
-    if (len > R) { const k = (len - R) / len; ox += dx * k; oy += dy * k; dx = e.clientX - ox; dy = e.clientY - oy; base.style.left = ox + 'px'; base.style.top = oy + 'px'; }
-    knob.style.left = (ox + dx) + 'px'; knob.style.top = (oy + dy) + 'px';
-    updateStick(dx, dy);
+    sdx = e.clientX - ox; sdy = e.clientY - oy;
+    const len = Math.hypot(sdx, sdy), k = len > R ? R / len : 1; // つまみは円の中に収める（中心は動かさない）
+    knob.style.left = (ox + sdx * k) + 'px'; knob.style.top = (oy + sdy * k) + 'px';
+    updateStick(sdx, sdy);
   });
-  const endStick = (e) => { if (e.pointerId !== stickId) return; stickId = null; base.style.display = knob.style.display = 'none'; updateStick(0, 0); };
-  zone.addEventListener('pointerup', endStick); zone.addEventListener('pointercancel', endStick);
+  const endStick = (e) => { if (e.pointerId === stickId) endStickNow(); };
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(ev, endStick);
+  window.addEventListener('blur', endStickNow);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) endStickNow(); });
   function updateStick(dx, dy) { input.left = dx < -14; input.right = dx > 14; input.up = dy < -14; input.down = dy > 14; }
+  // 場面が切り替わって入力を消したあとも、指を置いたままならスティックの向きを戻す
+  window.reapplyStick = () => { if (stickId !== null) updateStick(sdx, sdy); };
 
   const bindBtn = (id, onDown, onUp) => {
     const el = $(id), held = new Set();
@@ -2663,7 +2673,7 @@ function endGame(win, reason) {
   $('endText').innerHTML = '売上 ¥' + run.money + '　戦った回数 ' + run.stages + '<br>屋台の進化：' + lv + '<br>助けた人：' + helped + '<br>残り時間 ' + fmtTime(run.T - elapsed());
   setTimeout(() => showScreen('endScreen'), 300);
 }
-function resetInputs() { for (const k in input) input[k] = false; for (const b of document.querySelectorAll('.btn')) b.classList.remove('on'); }
+function resetInputs() { for (const k in input) input[k] = false; for (const b of document.querySelectorAll('.btn')) b.classList.remove('on'); if (window.reapplyStick) window.reapplyStick(); }
 
 function update() {
   frame++;
