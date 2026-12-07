@@ -70,16 +70,16 @@ function cityTimers() {
   if (now >= C.nextUfo) {
     C.nextUfo = now + rand(55000, 85000);
     const cands = CITY.map((a) => a.id).filter((id) => groupsLeft(id) < 2 && id !== here);
-    if (cands.length) { const id = pick(cands); addGroup(id, 1); if (st && st.city) cityNews('UFOが' + areaInfo(id).name + 'に宇宙人を降ろした！'); }
+    if (cands.length) { const id = pick(cands); addGroup(id, 1); if (st && st.city) cityNews(areaInfo(id).name + 'にUFO！'); }
   }
   const bossNeeded = run.bpKnown < BLUEPRINTS.length && now >= bpTime(run.bpKnown) - 30000;
   if (bossNeeded && !CITY.some((a) => hasBoss(a.id))) {
     const cands = CITY.map((a) => a.id).filter((id) => id !== here && id !== STALL_AREA);
     const id = pick(cands); addGroup(id, 1, true); C.bossArea = id;
-    if (st && st.city) cityNews('設計図を持った親玉が' + areaInfo(id).name + (id === 'gakko' ? 'の屋上' : '') + 'に現れた！');
+    if (st && st.city) cityNews(areaInfo(id).name + 'に親玉！');
   }
 }
-function cityNews(msg) { showToast(msg, 2200); if (st) st.news = { text: msg, t: 200 }; }
+function cityNews(msg) { showToast(msg, 1500); if (st) st.news = { text: msg, t: 200 }; }
 function curArea() { return areaOfX(st.row, st.p.x); }
 
 // ---------- 街へ出る ----------
@@ -90,7 +90,6 @@ function startCity() {
   st.p.fl = 0;
   $('btnAttack').textContent = (isBuilt('tire') && isBuilt('wing')) ? '撃つ' : '投げる';
   enterRow(1, gX(areaInfo(STALL_AREA), 200), 182);
-  showToast('街じゅうが宇宙人に占拠されている！好きなところへ行って取り戻せ（学校にも入れる）', 2600);
 }
 function enterRow(row, x, y) {
   for (const d of st.drops) addMat(d.id); // 拾い忘れた素材はそのまま持っていく
@@ -126,8 +125,8 @@ function cityUpdate() {
   cityTimers();
   const A = curArea();
   if (st.lastArea !== A.id) { // 新しいエリアに入った
-    if (st.lastArea) { const n = groupsLeft(A.id); st.banner = { text: A.name, sub: n ? '宇宙人の群れ ' + n + (hasBoss(A.id) ? '（親玉がいる！）' : '') : '取り戻した場所', t: 130 }; }
-    else st.banner = { text: A.name, sub: groupsLeft(A.id) ? '宇宙人の群れ ' + groupsLeft(A.id) : '取り戻した場所', t: 130 };
+    if (st.lastArea) { const n = groupsLeft(A.id); st.banner = { text: A.name, sub: n ? '宇宙人の群れ ' + n + (hasBoss(A.id) ? '（親玉がいる！）' : '') : '取り戻した場所', t: 80 }; }
+    else st.banner = { text: A.name, sub: groupsLeft(A.id) ? '宇宙人の群れ ' + groupsLeft(A.id) : '取り戻した場所', t: 80 };
     st.lastArea = A.id;
   }
   if (st.banner && st.banner.t > 0) st.banner.t--;
@@ -157,7 +156,7 @@ function cityUpdate() {
       if (g.active && !st.spawnQ.some((s) => s.g === g) && !st.enemies.some((e) => e.group === g && e.state !== 'dead')) {
         g.done = true;
         if (groupsLeft(B.id) === 0) areaFreed(B);
-        else floaters.push({ text: '撃退！（' + B.name + 'の群れ あと' + groupsLeft(B.id) + '）', x: W / 2, y: 80, life: 80, col: 'y' });
+        else floaters.push({ text: '撃退！', x: W / 2, y: 80, life: 80, col: 'y' });
       }
     }
     run.city.areas[B.id].groups = run.city.areas[B.id].groups.filter((g) => !g.done);
@@ -185,7 +184,7 @@ function areaFreed(A) {
   gainMoney(bonus, W / 2, 120);
   if (A.drop) { addMat(pick(Object.keys(MATS))); addMat(pick(Object.keys(MATS))); }
   SE.success(); shake = 8;
-  cityNews(A.name + 'を取り戻した！（お礼 ¥' + bonus + '）');
+  cityNews(A.name + '奪還！ +¥' + bonus);
 }
 // 屋台に戻る（商店街の屋台のそば）
 const nearStall = () => st && st.city && st.row === 1 && !st.trans && !inSchool(st.p) && st.p.x > gX(areaInfo(STALL_AREA), 0) && st.p.x < gX(areaInfo(STALL_AREA), 200);
@@ -212,21 +211,20 @@ function drawCityBg() {
 }
 function drawCityOverlay() {
   const p = st.p, A = curArea(), cam = st.camX, lx = p.x - areaX0(A);
-  const blink = frame % 40 < 26;
-  if (!inSchool(p) && !p.path && Math.abs(lx - crossX(A)) < 80 && blink) {
-    const to = areaAt(A.col, A.row ? 0 : 1);
-    text((A.row === 1 ? '↑ ' : '↓ ') + to.name + 'の通りへ（上下で移動）', gX(A, crossX(A)) - cam, A.row === 1 ? 138 : 212, 9, 'y');
-  }
-  if (A.id === 'gakko' && blink && !inSchool(p) && !p.path && Math.abs(lx - SCHOOL.ox - SCHOOL.door) < 90) text('↑ 学校に入る', gX(A, SCHOOL.ox + SCHOOL.door) - cam, 128, 9, 'y');
+  const bob = Math.round(Math.sin(frame / 6) * 2);
+  // 案内は文字ではなく、上下にゆれる矢印で
+  const arrow = (sx, sy, up, col) => { sx = Math.round(sx); sy = Math.round(sy + bob); ctx.fillStyle = col || 'rgba(248,216,120,.92)'; for (let i = 0; i < 4; i++) ctx.fillRect(sx - i, up ? sy + i : sy - i, i * 2 + 1, 1); ctx.fillRect(sx - 1, up ? sy + 4 : sy - 9, 3, 6); };
+  if (!inSchool(p) && !p.path && Math.abs(lx - crossX(A)) < 80) arrow(gX(A, crossX(A)) - cam, A.row === 1 ? 128 : 206, A.row === 1);
+  if (A.id === 'gakko' && !inSchool(p) && !p.path && Math.abs(lx - SCHOOL.ox - SCHOOL.door) < 90) arrow(gX(A, SCHOOL.ox + SCHOOL.door) - cam, 116, true);
   if (A.id === 'gakko') drawSchoolHints();
-  if (nearStall() && blink) text('屋台に戻れる', gX(areaInfo(STALL_AREA), 60) - cam, 120, 9, 'w');
-  // まだいる群れの位置（画面の外なら端に印）
+  if (nearStall()) { const sx = Math.round(gX(areaInfo(STALL_AREA), 60) - cam); ctx.fillStyle = '#e8483a'; ctx.fillRect(sx - 3, 104 + bob, 7, 9); ctx.fillStyle = '#f8d878'; ctx.fillRect(sx - 2, 106 + bob, 5, 5); ctx.fillStyle = '#3a2a1a'; ctx.fillRect(sx, 101 + bob, 1, 3); }
+  // まだいる群れ：画面の外なら端で赤い矢印が点滅、画面の中なら頭の上に赤い印
   for (const B of CITY.filter((a) => a.row === st.row)) for (const g of run.city.areas[B.id].groups) {
     if (g.active || g.done) continue;
-    const sx = gX(B, g.x) - cam, lbl = (g.boss ? '親玉' : '敵') + (g.fl ? '(' + (g.room ? schRoom(g.room).name : g.fl === 3 ? '屋上' : FLOOR_NAME2[g.fl] + 'の廊下') + ')' : '');
-    if (sx < 0 && sx > -AREA_W * 1.5) text('◀' + lbl, 30, 170 + st.camY, 8, 'r');
-    else if (sx > W && sx < W + AREA_W * 1.5) text(lbl + '▶', W - 30, 170 + st.camY, 8, 'r');
-    else if (sx >= 0 && sx <= W) { ctx.fillStyle = 'rgba(255,40,40,.6)'; const yy = g.fl ? SCHOOL.F[g.fl] - 66 : 150; ctx.fillRect(Math.round(sx - 6), yy, 12, 2); if (g.fl) text(lbl, sx, yy - 6, 7, 'r'); }
+    const sx = gX(B, g.x) - cam, col = g.boss ? (frame % 20 < 10 ? '#ff40ff' : '#ff4040') : 'rgba(255,60,60,.85)', yy = (g.fl ? SCHOOL.F[g.fl] - 70 : 96);
+    const tri = (x, y, d) => { ctx.fillStyle = col; for (let i = 0; i < 5; i++) ctx.fillRect(Math.round(x + d * i), Math.round(y - 4 + i), 1, 9 - i * 2); };
+    if (sx < 0 && sx > -AREA_W * 1.5) tri(4, 170 + st.camY, 1); else if (sx > W && sx < W + AREA_W * 1.5) tri(W - 4, 170 + st.camY, -1);
+    else if (sx >= 0 && sx <= W) arrow(sx, yy, false, col);
   }
 }
 function drawCityHUD() {
@@ -242,11 +240,10 @@ function drawCityHUD() {
   }
   // 自分の位置
   ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(x0 + here.col * cw + (st.p.x - areaX0(here)) / areaW(here) * cw), y0 + st.row * ch + 3, 2, 2);
-  text(here.name + (st.p.path ? '・階段' : inSchool(st.p) ? '・' + (st.p.room ? schRoom(st.p.room).name : st.p.fl === 3 && (schLX(st.p) < 1590 || schLX(st.p) > 2070) ? '屋上' : FLOOR_NAME2[st.p.fl] + '廊下') : ''), x0 + cw * 2, y0 + ch * 2 + 8, 8, 'w');
   if (st.banner && st.banner.t > 0) {
     const a = Math.min(1, st.banner.t / 30);
-    ctx.fillStyle = 'rgba(0,0,0,' + (0.55 * a).toFixed(2) + ')'; ctx.fillRect(W / 2 - 90, 74, 180, 34);
-    text(st.banner.text, W / 2, 86, 14, 'w'); text(st.banner.sub, W / 2, 101, 8, 'y');
+    ctx.fillStyle = 'rgba(0,0,0,' + (0.55 * a).toFixed(2) + ')'; ctx.fillRect(W / 2 - 60, 80, 120, 22);
+    text(st.banner.text, W / 2, 91, 14, 'w');
   }
 }
 // ---------- エリアの背景 ----------

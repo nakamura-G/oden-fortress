@@ -2,7 +2,7 @@
 // お昼：迷惑客をおでんで追い払いながら営業（さりげない人助け）→ 宇宙人襲来 → 生身のおじさんがベルトスクロールで戦う
 'use strict';
 
-const VERSION = 'proto-16';
+const VERSION = 'proto-17';
 let W = 400; const H = 216;
 
 // ---------- パレット ----------
@@ -282,12 +282,19 @@ function setupInput() {
   // 場面が切り替わって入力を消したあとも、指を置いたままならスティックの向きを戻す
   window.reapplyStick = () => { if (stickId !== null) updateStick(sdx, sdy); };
 
+  // ボタン：押している指を覚える。指を離した知らせが届かなかったとき（メニューを開いた・アプリを切り替えた等）に
+  // 古い指が残ると「押しっぱなし」扱いになり、攻撃が溜めのままになって反応が悪くなる。だから必ず消せるようにする
+  const btnHeld = [];
   const bindBtn = (id, onDown, onUp) => {
     const el = $(id), held = new Set();
-    el.addEventListener('pointerdown', (e) => { held.add(e.pointerId); el.setPointerCapture(e.pointerId); el.classList.add('on'); onDown(); });
+    btnHeld.push({ el, held, onUp });
+    el.addEventListener('pointerdown', (e) => { held.clear(); held.add(e.pointerId); try { el.setPointerCapture(e.pointerId); } catch (_) {} el.classList.add('on'); onDown(); });
     const up = (e) => { if (!held.delete(e.pointerId)) return; if (held.size === 0) { el.classList.remove('on'); onUp && onUp(); } };
-    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, up);
   };
+  window.releaseButtons = () => { for (const b of btnHeld) { if (b.held.size) { b.held.clear(); b.el.classList.remove('on'); b.onUp && b.onUp(); } } };
+  window.addEventListener('blur', () => window.releaseButtons());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) window.releaseButtons(); });
   bindBtn('btnJump', () => { input.jump = true; input.jumpPressed = true; }, () => { input.jump = false; });
   bindBtn('btnAttack', () => { input.attackPressed = true; input.attack = true; }, () => { input.attack = false; });
   bindBtn('btnSwap', () => { input.swapPressed = true; });
@@ -416,7 +423,7 @@ function newRun(Tmin) {
   return {
     T, start: now(), skew: 0, shopEnd, helpAt: Math.min(shopEnd * 0.4, 12000), /* デバッグ用：人助けは早めに */ kaijuAt, kaijuStarted: false, kaijuDead: false,
     props, liar, known: {}, mats: {}, built: [], fails: 0, dmgBonus: 0, rumors: [],
-    money: 0, lv: 1, exp: 0, stock: [], partOffer: null, helped: [], joined: [], stages: 0, expectedStages,
+    money: 0, lv: 1, exp: 0, stock: [], partOffer: null, helped: [], helpFailed: [], joined: [], stages: 0, expectedStages,
     bpKnown: 1, partLv: {}, kaiju: null, sortieOpts: [],
   };
 }
@@ -428,7 +435,7 @@ function bpTime(i) { return run.shopEnd + (run.kaijuAt - run.shopEnd) * i / 5; }
 function tryBlueprintDrop(x, y) {
   if (run.bpKnown >= BLUEPRINTS.length || elapsed() < bpTime(run.bpKnown)) return;
   const bp = BLUEPRINTS[run.bpKnown]; run.bpKnown++;
-  SE.success(); showToast('設計図「' + bp.name + '」を手に入れた！', 2200);
+  SE.success();
   floaters.push({ text: '設計図 GET!', x, y: y - 40, life: 90, col: 'y' });
 }
 function buildPart(id) { if (!isBuilt(id)) run.built.push(id); run.partLv[id] = run.partLv[id] || 1; }
@@ -467,7 +474,30 @@ function resetShop() {
   shop = { slots: ['daikon', 'tamago', 'chikuwa', 'konnyaku'].map((t) => ({ type: t, done: 75 })), temp: 75, heat: 2, seats: [], ojiPose: 'idle', poseT: 0, event: null, dialog: null };
 }
 const stageOf = (d) => (d < 60 ? 0 : d <= 100 ? 1 : 2);
-function say(c, msg, col) { if (c) { c.talkT = 80; c.mood = col === 'r' ? 'lookAngry' : col === 'y' ? 'lookHappy' : 'look'; } floaters.push({ text: msg, x: c ? c.x - (st ? st.camX : 0) : W / 2, y: c ? c.y - 66 : 86, life: 90, col: col || 'w' }); }
+function say(c, msg, col) {
+  if (c) { c.talkT = 80; c.mood = col === 'r' ? 'lookAngry' : col === 'y' ? 'lookHappy' : 'look'; }
+  const x = c ? c.x - (st ? st.camX : 0) : W / 2, y = c ? c.y - 66 : 86;
+  // 5文字までの短いひとことだけ文字で。それより長いせりふは、顔の上のマークで気持ちだけ伝える
+  if ([...msg].length <= 5) floaters.push({ text: msg, x, y, life: 70, col: col || 'w' });
+  else floaters.push({ icon: col === 'r' ? 'anger' : col === 'y' ? 'heart' : 'dots', x, y: y + 6, life: 60 });
+}
+// 文字の代わりのマーク（小さなドット絵）
+const EMOTE = {
+  heart: ['.RR.RR.', 'RWRRRRR', 'RRRRRRR', '.RRRRR.', '..RRR..', '...R...'],
+  dots: ['.WWWWWWW.', 'WWWWWWWWW', 'WKWWKWWKW', 'WWWWWWWWW', '.WWWWWWW.', '..WW.....'],
+  sweat: ['..B..', '.BB..', 'BBWB.', 'BBBB.', '.BB..'],
+  bang: ['.RRRRR.', 'RRRWRRR', 'RRRWRRR', 'RRRWRRR', 'RRRRRRR', 'RRRWRRR', '.RRRRR.', '...R...'],
+  plus: ['..G..', '..G..', 'GGGGG', '..G..', '..G..'],
+};
+const EMOTE_COL = { R: '#e8303a', W: '#ffffff', K: '#3a3a3a', B: '#5ab0f0', G: '#58e070', Y: '#f8d040' };
+function drawEmote(k, x, y, sc) {
+  sc = sc || 1;
+  if (k === 'anger') { const x0 = Math.round(x - 4 * sc), y0 = Math.round(y - 4 * sc); ctx.fillStyle = '#e8303a'; for (const [dx, dy] of [[0, 0], [5, 0], [0, 5], [5, 5]]) { ctx.fillRect(x0 + dx * sc, y0 + (dy ? dy * sc : sc), 3 * sc, sc); ctx.fillRect(x0 + (dx ? dx * sc + sc : sc), y0 + dy * sc, sc, 3 * sc); } return; }
+  const m = EMOTE[k]; if (!m) return;
+  const w = m[0].length * sc, h = m.length * sc, x0 = Math.round(x - w / 2), y0 = Math.round(y - h / 2);
+  for (let j = 0; j < m.length; j++) for (let i = 0; i < m[j].length; i++) { const c = m[j][i]; if (c === '.') continue; ctx.fillStyle = EMOTE_COL[c]; ctx.fillRect(x0 + i * sc, y0 + j * sc, sc, sc); }
+}
+function drawFloater(f, x, y) { if (f.icon) drawEmote(f.icon, x, y + (f.life > 52 ? (f.life - 52) * 0.6 : 0), f.sc || 2); else text(f.text, x, y, 10, f.col); }
 
 // 屋台まわりの配置
 const STALL_SC = 0.62, STALL_L = 2, STALL_W = Math.ceil(300 * STALL_SC), STALL_FRONT = STALL_L + STALL_W;
@@ -478,26 +508,26 @@ const SEAT_Y = 163;
 const SEAT_UP = 19;               // 丸いすの座面の高さ（人物の座り絵の下から座面まで）
 const THROW_RANGE = 200;          // 屋台の中から投げて届く距離
 const KASU = {
-  donari:   { name: '怒鳴る客', hp: 3, spd: 0.9, lines: ['おい！ちくわが曲がってるぞ！', '大根が丸すぎるんだよ！', '店長呼べ！', '俺はお客様だぞ！'] },
-  warikomi: { name: '割り込み客', hp: 2, spd: 1.7, lines: ['どけどけぇ！', '俺は常連（今日から）だ！', 'タダにしろよ！'] },
-  satsuei:  { name: '迷惑配信者', hp: 2, spd: 1.1, lines: ['どうも〜！おでん屋に凸してみた！', '高評価よろしく〜', 'これは炎上案件ですね〜'] },
-  isuwari:  { name: '居座り客', hp: 4, spd: 0.6, lines: ['水おかわり（14杯目）', '閉店？知らんなあ', 'ここに住むことにした'] },
-  drunk:    { name: '酔っぱらい', hp: 3, spd: 0.8, lines: ['うぃ〜っく', 'お前の大根、俺の嫁に似てる', '大将ぉ〜、ちくわで乾杯〜'] },
+  donari:   { name: '怒鳴る客', hp: 3, spd: 0.9, lines: ['おい！', '店長呼べ！', 'ゴルァ！', '客だぞ！'] },
+  warikomi: { name: '割り込み客', hp: 2, spd: 1.7, lines: ['どけぇ！', 'タダにしろ！', '常連だぞ！'] },
+  satsuei:  { name: '迷惑配信者', hp: 2, spd: 1.1, lines: ['凸です〜', '高評価〜', '炎上〜♪'] },
+  isuwari:  { name: '居座り客', hp: 4, spd: 0.6, lines: ['水おかわり', '閉店？', 'ここ住む'] },
+  drunk:    { name: '酔っぱらい', hp: 3, spd: 0.8, lines: ['うぃ〜っく', 'かんぱ〜い', 'ひっく'] },
   thief:    { name: 'ひったくり', hp: 2, spd: 1.0, lines: ['へへっ', 'いただき！'] },
-  nanpa:    { name: 'しつこい男', hp: 3, spd: 1.0, lines: ['ねえねえ君〜', 'LINE教えてよ〜', 'おでん、あ〜んしてあげよっか？'] },
-  kurema:   { name: '大クレーマー', hp: 26, spd: 0.7, lines: ['責任者を出しなさい！', 'たまごが丸いのよ！', 'わたしを誰だと思ってるの！', '星1つけるわよ！'], boss: true },
+  nanpa:    { name: 'しつこい男', hp: 3, spd: 1.0, lines: ['ねえねえ〜', 'LINE教えて', 'あ〜んして'] },
+  kurema:   { name: '大クレーマー', hp: 26, spd: 0.7, lines: ['責任者！', '星1よ！', 'キーッ！', '丸いのよ！'], boss: true },
 };
-const OJI_QUIPS = ['おととい来やがれ！', 'へいお待ち（物理）！', 'ちくわの味、覚えとけ！', '食べ物は大事に…いや今は別！', 'うちは鍋も客も守るんだよ！'];
+const OJI_QUIPS = ['おととい来やがれ！', 'へいお待ち！', 'まいど！', '帰んな！'];
 function startShopStage() {
   setPhase('street'); closePanels(); resetInputs();
   const L = run.shopEnd;
-  st = { shopMode: true, p: newPlayer(), mod: SORTIES.shoten, fx: [], walls: [], enemies: [], shots: [], drops: [], camX: 0, zones: [], zone: 0, wave: 0, locked: true, camLock: 0, spawnQ: [], combo: 0, comboT: 0, goT: 0, cleared: false, finText: 0, kaiju: null, helpers: [], hazards: [], mats0: {},
+  st = { shopMode: true, shopStart: elapsed(), p: newPlayer(), mod: SORTIES.shoten, fx: [], walls: [], enemies: [], shots: [], drops: [], camX: 0, zones: [], zone: 0, wave: 0, locked: true, camLock: 0, spawnQ: [], combo: 0, comboT: 0, goT: 0, cleared: false, finText: 0, kaiju: null, helpers: [], hazards: [], mats0: {},
     cust: [], awayT: 0, rep: 3, sales: 0, served: 0, lostC: 0, nextCust: 30, nextKasu: 60 * 12, serveCd: 0, bossAt: L * 0.72, bossDone: false, inv: null, downT: 0,
     helps: shuffle(['jk', 'jiisan', 'drunk']).slice(0, 2).map((id, i) => ({ id, at: L * (0.18 + i * 0.27) + rand(0, L * 0.08), state: 'wait' })) };
   st.p.inStall = true; st.p.x = IN_X; st.p.y = 178; st.p.face = 1;
   for (let i = 0; i < 2; i++) { const c = newShopCustomer(); if (c) { c.x = c.seat; c.y = SEAT_Y; c.state = 'wait'; } }
   $('btnAttack').textContent = '投げる';
-  showToast('お昼の営業開始！迷惑客には自動で狙いが付く。おでんを山なりに投げて撃退！口を開けた瞬間に入れると一発（遠くの客は「屋台を出る」で追え）', 3600);
+  showToast('営業開始！', 1200);
 }
 const shopFrac = () => Math.min(1, elapsed() / run.shopEnd);
 const repMul = () => 0.6 + st.rep * 0.2;
@@ -513,7 +543,7 @@ function shopExit() {
   const p = st && st.p; if (!st || !st.shopMode || st.inv || !p) return;
   if (p.inStall) {
     p.inStall = false; p.x = STALL_DOOR_X; p.y = STALL_DOOR_Y; p.face = 1; p.autoReturn = false; SE.jump(); st.norenT = 30;
-    floaters.push({ text: pick(['ちょっと行ってくる！', '待てコラー！', 'すぐ戻る！']), x: p.x + 30, y: p.y - 70, life: 50, col: 'w' });
+    floaters.push({ text: pick(['待てコラー！', 'すぐ戻る！']), x: p.x + 30, y: p.y - 70, life: 50, col: 'w' });
   } else p.autoReturn = true;
 }
 function shopMove(p, mx, my) {
@@ -583,7 +613,7 @@ function updateCustomers() {
         if (cold) say(c, 'ちょっと冷めてたなあ…', 'w');
         run.money += pay; st.sales += pay; st.served++; SE.coin(); addRep(0.1, c.x, c.y);
         floaters.push({ text: '+¥' + pay, x: c.x - st.camX, y: c.y - 60, life: 50, col: 'y' });
-        if (Math.random() < 0.45 && ['salary', 'obachan', 'student'].includes(c.id)) { makeRumor(c.id); say(c, 'そういえばさ…（噂話）', 'w'); showToast('噂を耳にした（噂メモに記録）', 1400); }
+        if (Math.random() < 0.45 && ['salary', 'obachan', 'student'].includes(c.id)) { makeRumor(c.id); say(c, 'そういえばさ…（噂話）', 'w'); }
         else if (!cold) say(c, pick(['ごちそうさん！', 'また来るよ', 'たまご、世界一！']), 'y');
         c.state = 'leave';
       }
@@ -622,7 +652,7 @@ function spawnKasu(type, opts) {
   if (type === 'isuwari') e.seat = freeSeat() ?? pick(SEATS);
   if (type === 'satsuei') e.post = { x: Math.max(STALL_FRONT + THROW_RANGE + 14, W - rand(30, 80)), y: rand(LANE_TOP + 10, LANE_BOT - 6) };
   st.enemies.push(e);
-  if (K.boss) { showToast('大クレーマー襲来！溜め攻撃で追い返せ！', 2000); SE.siren(); }
+  if (K.boss) { showToast('大クレーマー襲来！', 1400); SE.siren(); }
   return e;
 }
 function kasuSay(e, txt) { e.line = txt || pick(KASU[e.kasu].lines); e.sayT = 100; }
@@ -642,7 +672,7 @@ function kasuFlee(e, beaten) {
 const heavyHit = (s) => s.kind === 'big' || s.charged;
 function kasuHit(e, s) {
   if (e.gone) return;
-  if (e.kasu === 'isuwari' && !heavyHit(s)) { e.flash = 4; SE.clank(); if (!e.toldHeavy) { e.toldHeavy = true; floaters.push({ text: 'びくともしない！（溜め攻撃で）', x: e.x - st.camX, y: e.y - 70, life: 70, col: 'c' }); } return; }
+  if (e.kasu === 'isuwari' && !heavyHit(s)) { e.flash = 4; SE.clank(); if (!e.toldHeavy) { e.toldHeavy = true; floaters.push({ text: 'カキン', x: e.x - st.camX, y: e.y - 70, life: 70, col: 'c' }); } return; }
   e.hp -= s.dmg / power() * (s.charged ? 1.5 : 1) * (s.kind === 'lob' && !s.charged ? 0.5 : 1); e.flash = 6; SE.hit(); hitstop = Math.max(hitstop, 2); // 体に当てるより、口に入れるほうがずっと効く
   for (let i = 0; i < 5; i++) particles.push({ x: e.x, y: e.y - 30, vx: rand(-2, 2), vy: rand(-2.5, 0), life: 16, col: 'w', world: true });
   if (e.hp <= 0) { kasuFlee(e, true); return; }
@@ -684,7 +714,7 @@ function updateKasu(e) {
         e.face = -1; e.film += 1 / (60 * 8);
         if (e.t % 280 === 0) kasuSay(e);
         if (!p.inStall && Math.abs(p.x - e.x) < 90 && e.t % 50 === 0 && Math.random() < 0.5) { e.post = { x: Math.min(W - 24, e.x + rand(20, 50)), y: e.y < (LANE_TOP + LANE_BOT) / 2 ? e.y + 26 : e.y - 26 }; e.state = 'walk'; kasuSay(e, '逃げろ〜！これは撮れ高！'); }
-        if (e.film >= 1) { addRep(-1.2, e.x, e.y); showToast('炎上！「おでん屋、客にちくわを投げる」がトレンド入り…', 2200); SE.fail(); kasuSay(e, 'バズったわ〜'); e.gone = true; e.state = 'flee'; }
+        if (e.film >= 1) { addRep(-1.2, e.x, e.y); showToast('炎上！', 1200); SE.fail(); kasuSay(e, 'バズったわ〜'); e.gone = true; e.state = 'flee'; }
       }
       break;
     case 'drunk': // ふらふら歩いて、通りのお客さんにからむ。屋台に缶を投げてくる
@@ -716,6 +746,7 @@ function startHelp(h) {
   const c = newShopCustomer(h.id);
   if (!c) { h.at += 600; return; }
   h.state = 'active'; h.c = c; c.vip = true;
+  SE.siren && SE.siren(); allyFx.ping[h.id] = 90; // 右上の顔の枠が赤く点滅
   if (h.id === 'jk') spawnKasu('nanpa', { helpId: 'jk', harass: c });
   else if (h.id === 'jiisan') spawnKasu('thief', { helpId: 'jiisan', harass: c });
   else { c.sleepy = true; spawnKasu('thief', { helpId: 'drunk', harass: c, sneaky: true }); }
@@ -743,10 +774,14 @@ function helpDone(h, ok) {
   const c = h.c;
   if (ok) {
     run.helped.push(h.id);
+    // ハートがあふれて、その人の顔が右上の枠へ飛んでいく（＝仲間になった）
+    if (c) { for (let i = 0; i < 10; i++) floaters.push({ icon: 'heart', x: c.x - st.camX + rand(-14, 14), y: c.y - 60 - rand(0, 20), life: 40 + i * 3, sc: 1 + (i % 2) }); allyFx.fly.push({ id: h.id, x: c.x - st.camX, y: c.y - 60, t: 0 }); }
+    SE.success();
     const msg = { jk: 'あ、ありがとうございます…！', jiisan: 'わしの財布！……ふん、やるな小僧', drunk: '……ん？大将、なんかあった？' }[h.id];
-    if (c) { say(c, msg, 'y'); if (c.state === 'wait') { c.state = 'eat'; c.eatT = 200; } }
-    if (h.id === 'jiisan') { run.money += 50; floaters.push({ text: 'ポチ袋（50円）', x: (c ? c.x : W / 2) - st.camX, y: 90, life: 80, col: 'y' }); }
-  } else if (c) custLeave(c, false, { jk: '…（怖くて帰っちゃった）', jiisan: 'ぐぬぬ…', drunk: '……財布がない…' }[h.id]);
+    if (c) { if (c.state === 'wait') { c.state = 'eat'; c.eatT = 200; } }
+    if (h.id === 'jiisan') { run.money += 50; floaters.push({ text: '+¥50', x: (c ? c.x : W / 2) - st.camX, y: 90, life: 80, col: 'y' }); }
+  } else { run.helpFailed.push(h.id); allyFx.ping[h.id] = 0; }
+  if (!ok && c) custLeave(c, false, { jk: '…（怖くて帰っちゃった）', jiisan: 'ぐぬぬ…', drunk: '……財布がない…' }[h.id]);
 }
 // ---------- 山なりの投げ：迷惑客に自動で狙いが付き、間のお客さんを飛び越える ----------
 // 怒鳴ったり、しゃべったりして口が開いている瞬間に入ると「もがっ！」で一発撃退
@@ -832,7 +867,6 @@ function shopTick() {
 function shopPlayerDown() {
   const p = st.p;
   p.hp = p.maxHp; p.inv = 120; st.downT = 150; p.hurtT = 150; addRep(-0.5, p.x, p.y);
-  showToast('おじさん、目を回した…（評判が下がった）', 1600);
 }
 function startInvasionInShop() {
   st.inv = { t: 0, ufoY: -110 };
@@ -924,6 +958,7 @@ function drawCustomer(c) {
     const x = c.x - spr.w / 2 - st.camX, y = SEAT_Y + 2 - spr.h;
     drawImg(spr, x, y);
     const top = y + spr.h - SEAT_UP - 34;
+    if (c.vip) drawSOS(c, c.x - st.camX, top - 16);
     if (c.state === 'wait') { ctx.fillStyle = P.d; ctx.fillRect(Math.round(c.x - 9 - st.camX), Math.round(top - 6), 18, 3); ctx.fillStyle = c.patience > 0.35 ? P.g : P.r; ctx.fillRect(Math.round(c.x - 9 - st.camX), Math.round(top - 6), Math.round(18 * Math.max(0, c.patience)), 3); }
     else if (c.sleepy && frame % 60 < 40) text('Zz', c.x + 10 - st.camX, top + 2, 8, 'w');
     return;
@@ -931,6 +966,7 @@ function drawCustomer(c) {
   const moving = c.state === 'walk' || c.state === 'leave';
   const spr = c.state === 'fly' ? chSpr(c.id, 'fly') : chSpr(c.id, moving ? 'walk' + (Math.floor(c.t / (c.angry ? 5 : 7)) % 4) : 'stand');
   const x = c.x - spr.w / 2 - st.camX, y = c.y - spr.h + 1 - (c.z || 0);
+  if (c.vip) drawSOS(c, c.x - st.camX, y - 14);
   if (c.state === 'fly') { ctx.save(); ctx.translate(Math.round(x + spr.w / 2), Math.round(y + spr.h / 2)); ctx.rotate(c.t * 0.3); ctx.drawImage(spr.img, -spr.w / 2, -spr.h / 2); ctx.restore(); return; }
   drawImg(spr, x, y, c.state !== 'leave');
 }
@@ -964,6 +1000,7 @@ function drawKasu(e) {
   }
   const [cid, pose] = kasuPose(e), spr = chSpr(cid, pose);
   const x = e.x - spr.w / 2 - st.camX, y = e.y - spr.h + 1 - (e.z || 0), head = y + spr.h - (e.big ? 88 : 62);
+  if (e.helpId && e.state !== 'launch') { const h = st.helps && st.helps.find((h) => h.id === e.helpId); if (h && h.state === 'active') { const r = 14 + Math.sin(frame / 4) * 2; ctx.strokeStyle = frame % 16 < 8 ? '#ff3030' : '#ffd040'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(e.x - st.camX, e.y, r, r * 0.3, 0, 0, Math.PI * 2); ctx.stroke(); } }
   if (e.state === 'launch') { ctx.save(); ctx.translate(Math.round(x + spr.w / 2), Math.round(y + spr.h / 2)); ctx.rotate(e.rot); ctx.drawImage(spr.img, -spr.w / 2, -spr.h / 2); ctx.restore(); if (e.sayT > 0) drawKasuOver(e, e.x - st.camX, head); return; }
   drawImg(spr, x, y, e.face < 0);
   drawKasuOver(e, e.x - st.camX, head);
@@ -1239,7 +1276,7 @@ function stageClear() {
   // 落ちている素材は全部回収
   for (const d of st.drops) { addMat(d.id); }
   st.drops = [];
-  showToast('撃退！素材を持って屋台に戻ろう', 1800);
+  showToast('撃退！', 1200);
   setTimeout(() => { if (phase === 'street' && st && st.cleared && !st.kaiju) { $('fade').style.opacity = 1; setTimeout(() => { if (phase === 'street') enterBase(); $('fade').style.opacity = 0; }, 500); } }, 1800);
 }
 const EN = { g: { hp: 4, exp: 10, money: 30 }, shield: { hp: 5, exp: 14, money: 40 }, gun: { hp: 3, exp: 12, money: 40 }, rush: { hp: 5, exp: 14, money: 40 }, bomb: { hp: 2, exp: 6, money: 20 } };
@@ -1412,10 +1449,10 @@ function updateShots() {
 function shieldBlocks(e, s) {
   if (!e.guard || e.shieldBroken || e.state === 'down' || !(s.kind === 'chikuwa' || s.kind === 'daikon' || s.kind === 'big')) return false;
   if (Math.sign(s.vx) !== -e.face) return false;
-  if (s.kind === 'big' || s.charged) { e.shieldBroken = true; floaters.push({ text: '盾を壊した！', x: e.x - st.camX, y: e.y - 60, life: 60, col: 'y' }); SE.clank(); return false; }
+  if (s.kind === 'big' || s.charged) { e.shieldBroken = true; floaters.push({ text: 'バキッ', x: e.x - st.camX, y: e.y - 60, life: 60, col: 'y' }); SE.clank(); return false; }
   SE.clank(); hitstop = Math.max(hitstop, 2);
   for (let i = 0; i < 6; i++) particles.push({ x: e.x + e.face * 12, y: e.y - 26, vx: rand(-1.5, 1.5) - Math.sign(s.vx), vy: rand(-2, 0), life: 14, col: 'E', world: true });
-  if (!e.blockMsg) { e.blockMsg = true; floaters.push({ text: '盾で防がれた！', x: e.x - st.camX, y: e.y - 60, life: 60, col: 'c' }); }
+  if (!e.blockMsg) { e.blockMsg = true; floaters.push({ text: 'カキン', x: e.x - st.camX, y: e.y - 60, life: 60, col: 'c' }); }
   return true;
 }
 let hitstop = 0;
@@ -1580,7 +1617,7 @@ function hurtPlayer(fromX, dmg) {
   const p = st.p;
   if (p.inv > 0 || p.dashT > 0 || st.cleared || p.hp <= 0) return;
   if (barrierBlock()) return;
-  if (p.ps.armor && Math.random() < p.ps.armor) { p.inv = 30; floaters.push({ text: '装甲で防いだ！', x: p.x - st.camX, y: p.y - 70, life: 50, col: 'c' }); SE.hit(); return; }
+  if (p.ps.armor && Math.random() < p.ps.armor) { p.inv = 30; floaters.push({ text: 'カキン', x: p.x - st.camX, y: p.y - 70, life: 50, col: 'c' }); SE.hit(); return; }
   p.hp -= dmg + (st.kaiju ? Math.floor(dmgUp() / 2) : dmgUp()); p.inv = 70; // 怪獣戦は攻撃そのものが重いので上乗せは半分 p.hurtT = 18; shake = 8; SE.hurt();
   p.x += (p.x < fromX ? -1 : 1) * 10; p.atkT = 0; p.step = 0; p.buffered = false;
   if (p.hp <= 0) { if (st.shopMode) { shopPlayerDown(); p.hurtT = 150; } else playerDown(); }
@@ -1597,14 +1634,14 @@ function playerDown() {
     // 通常の戦い：屋台に逃げ帰る（素材は半分落とす）
     p.hp = 0;
     const lost = loseSortieMats();
-    showToast('やられた…屋台に逃げ帰る' + (lost ? '（拾った素材を' + lost + '個落とした）' : ''), 1800);
+    showToast('やられた…', 1400);
     st.cleared = true;
     setTimeout(() => { if (phase === 'street') { $('fade').style.opacity = 1; setTimeout(() => { enterBase(); $('fade').style.opacity = 0; }, 500); } }, 1500);
     return;
   }
   // 怪獣戦：助けた人が駆けつける（1回だけ）。いなければ自力で再挑戦
   // 怪獣戦でやられたとき、助けた人がまだ来ていなければ駆けつける（来た人は、そこから先ずっと一緒に戦う）
-  const newcomers = run.helped.filter((id) => !run.joined.includes(id));
+  const newcomers = [];
   if (newcomers.length) {
     state = 'play';
     const ev = HELP_EVENTS.find((e) => e.id === newcomers[0]);
@@ -1620,7 +1657,7 @@ function playerDown() {
     const k = st.kaiju, rk = run.kaiju;
     rk.hp = Math.min(rk.maxHp, k.hp + rk.maxHp * 0.12); rk.rage = k.rage;
     p.hp = 0; st.cleared = true; k.paused = true;
-    showToast('やられた…屋台で立て直そう（怪獣は少し回復した）', 2200);
+    showToast('やられた…', 1400);
     setTimeout(() => { if (phase === 'street') { $('fade').style.opacity = 1; setTimeout(() => { if (phase === 'street') enterBase(); $('fade').style.opacity = 0; }, 500); } }, 1800);
   }
 }
@@ -1635,7 +1672,7 @@ function startSpace(mod) {
   st = { space: true, mod: mod || SORTIES.space, mats0: { ...run.mats }, p, enemies: [], shots: [], ebul: [], drops: [], t: 0, motherAt: 60 * 38, mother: null, cleared: false, combo: 0, comboT: 0, finText: 0, camX: 0, helpers: [], hazards: [], kaiju: null };
   if (!stars.length) for (let i = 0; i < 14; i++) stars.push({ x: Math.random() * 520, y: rand(20, 190), z: 0.4 + Math.random() * 1.6, w: Math.round(rand(26, 70)) });
   $('btnAttack').textContent = '撃つ';
-  showToast('大空へ！宇宙人の空中母艦を叩け！', 1800);
+  showToast('大空へ！', 1200);
 }
 // 怪獣との空中戦では屋台を小さく描く（怪獣の大きさが引き立つように）
 const stallScale = () => (st && st.kaijuAir ? 0.62 : 1);
@@ -1794,7 +1831,7 @@ function spaceKill(e) {
   if (e.kind === 'mother') {
     for (let i = 0; i < 4; i++) st.drops.push({ id: pick(ids), x: e.x + rand(-30, 30), y: e.y + rand(-20, 20), t: 0 });
     st.cleared = true; run.stages++; shake = 30;
-    showToast('母艦撃沈！屋台に戻ろう', 1800); tryBlueprintDrop(e.x, e.y);
+    showToast('母艦撃沈！', 1400); tryBlueprintDrop(e.x, e.y);
     setTimeout(() => { if (phase === 'street' && st && st.space) { for (const dr of st.drops) addMat(dr.id); $('fade').style.opacity = 1; setTimeout(() => { if (phase === 'street') enterBase(); $('fade').style.opacity = 0; }, 500); } }, 2200);
   } else if (Math.random() < 0.4 * (curMod().dropMul || 1)) st.drops.push({ id: pick(ids), x: e.x, y: e.y, t: 0 });
 }
@@ -1802,11 +1839,11 @@ function spaceHurt(dmg = 1) {
   const p = st.p;
   if (p.inv > 0 || p.dashT > 0 || st.cleared || p.hp <= 0) return;
   if (barrierBlock()) return;
-  if (p.ps.armor && Math.random() < p.ps.armor) { p.inv = 30; floaters.push({ text: '装甲で防いだ！', x: p.x, y: p.y - 50, life: 50, col: 'c' }); return; }
+  if (p.ps.armor && Math.random() < p.ps.armor) { p.inv = 30; floaters.push({ text: 'カキン', x: p.x, y: p.y - 50, life: 50, col: 'c' }); return; }
   p.hp -= dmg + (st.kaiju ? Math.floor(dmgUp() / 2) : dmgUp()); p.inv = 80; shake = 8; SE.hurt();
   if (p.hp <= 0 && st.kaiju) { playerDown(); return; }
   if (p.hp <= 0) {
-    p.hp = 0; const lost = loseSortieMats(); showToast('やられた…屋台に逃げ帰る' + (lost ? '（拾った素材を' + lost + '個落とした）' : ''), 1800);
+    p.hp = 0; const lost = loseSortieMats(); showToast('やられた…', 1400);
     st.cleared = true;
     setTimeout(() => { if (phase === 'street') { $('fade').style.opacity = 1; setTimeout(() => { enterBase(); $('fade').style.opacity = 0; }, 500); } }, 1500);
   }
@@ -1870,7 +1907,7 @@ function renderSpaceBody() {
   }
   for (const q of particles) { ctx.fillStyle = P[q.col]; ctx.fillRect(Math.round(q.x), Math.round(q.y), 3, 3); }
   if (st.kaijuAir) { renderKaijuAirFront(); drawSupport(); }
-  for (const f of floaters) text(f.text, Math.round(Math.min(W - 40, Math.max(40, f.x))), Math.round(f.y), 10, f.col);
+  for (const f of floaters) drawFloater(f, Math.round(Math.min(W - 40, Math.max(40, f.x))), Math.round(f.y));
   if (st.kaijuAir) { const k = st.kaiju; if (k && k.hp > 0) { text(k.name, W / 2, 26, 10, 'r'); ctx.fillStyle = P.d; ctx.fillRect(W / 2 - 90, 33, 180, 5); ctx.fillStyle = P.p; ctx.fillRect(W / 2 - 90, 33, Math.round(180 * Math.max(0, k.hp) / k.maxHp), 5); } }
   else if (st.mother && st.mother.hp > 0) { text('宇宙人の空中母艦', W / 2, 26, 10, 'r'); ctx.fillStyle = P.d; ctx.fillRect(W / 2 - 90, 33, 180, 5); ctx.fillStyle = P.p; ctx.fillRect(W / 2 - 90, 33, Math.round(180 * st.mother.hp / st.mother.maxHp), 5); }
   else { const left = Math.max(0, st.motherAt - st.t); ctx.fillStyle = P.d; ctx.fillRect(W / 2 - 50, 26, 100, 3); ctx.fillStyle = P.y; ctx.fillRect(W / 2 - 50, 26, Math.round(100 * (1 - left / st.motherAt)), 3); }
@@ -1888,7 +1925,7 @@ function addExp(n) {
   while (run.exp >= needExp(run.lv)) {
     run.exp -= needExp(run.lv); run.lv++;
     const hpUp = run.lv % 2 === 1;
-    SE.success(); showToast('レベルアップ！ Lv' + run.lv + '（攻撃力' + (hpUp ? 'と体力' : '') + 'が上がった）', 1600);
+    SE.success(); showToast('レベルアップ！', 1200);
     if (st && st.p) { if (hpUp) st.p.maxHp++; st.p.hp = Math.min(st.p.maxHp, st.p.hp + 2); }
   }
 }
@@ -1983,7 +2020,7 @@ function swapWeapon() {
   const p = st.p;
   p.weapon = ((p.weapon || 0) + 1) % WEAPON_IDS.length; p.step = 0; p.window = 0;
   const id = WEAPON_IDS[p.weapon];
-  SE.plop(); showToast(INGR_NAME[id] + '：' + COMBO_NAMES[id].join(' → '), 1600);
+  SE.plop();
 }
 function explodeAt(x, y, r, dmg, face) {
   if (st.shopMode) for (const c of st.cust) if (Math.hypot(c.x - x, (c.y - y) * 2) < r) hitCustomer(c);
@@ -2176,13 +2213,13 @@ function startKaiju() {
   st.kaiju.head = kHeadHome(st.kaiju);
   st.zoom = first ? 0.3 : 1;
   st.locked = true; st.camLock = 0;
-  showToast(first ? rk.name + '（全長' + rk.d.meters + 'メートル）が現れた！' : rk.name + 'との再戦！', 2600);
+  showToast(first ? rk.name + '出現！' : '再戦！', 1600);
   SE.roar();
 }
 function checkRage(k) {
   if (k.rage || k.hp > k.maxHp / 2) return;
   k.rage = true; run.kaiju.rage = true; k.cur = null; k.cd = 60; k.weak = false;
-  SE.roar(); shake = 30; showToast(k.name + 'が怒った！', 1800);
+  SE.roar(); shake = 30;
 }
 // 頭を目標の位置へ動かす（u=0で元の位置、1で目標）
 function moveHead(k, tx, ty, u) { const h0 = kHeadHome(k), e = u * u * (3 - 2 * u); k.head = { x: h0.x + (tx - h0.x) * e, y: h0.y + (ty - h0.y) * e }; }
@@ -2193,7 +2230,7 @@ function updateKaiju() {
   // 登場：引きの画面で歩いてきて、ビル街を熱線でなぎ払う → 寄りの画面に戻る
   if (k.intro) {
     k.head = kHeadHome(k);
-    if (k.intro === 1) { if (k.x > st.camX + W - 100) { k.x -= 2.2; if (k.t % 34 === 0) { shake = 10; SE.bigHit(); } } else { k.intro = 2; k.cur = { id: 'breath', t: 0, ty: LANE_TOP - 90, high: true }; showToast(k.name + 'が熱線を吐いた！', 1600); } return; }
+    if (k.intro === 1) { if (k.x > st.camX + W - 100) { k.x -= 2.2; if (k.t % 34 === 0) { shake = 10; SE.bigHit(); } } else { k.intro = 2; k.cur = { id: 'breath', t: 0, ty: LANE_TOP - 90, high: true }; } return; }
   }
   if (st.zoom < 1 && !k.intro) st.zoom = Math.min(1, st.zoom + 0.012);
   const wantX = st.camX + W - 72;
@@ -2205,9 +2242,7 @@ function updateKaiju() {
       const pool = k.atks.slice(); if (k.rage) pool.push('rubble', 'breath');
       const id = pick(pool);
       k.cur = { id, t: 0, ty: p.y, tx: Math.min(p.x, k.x - 110) };
-      if (id === 'breath') showToast('熱線が来る！列をずらせ！', 1000);
-      if (id === 'tail') showToast('尻尾が来る！跳べ！', 900);
-      if (id === 'stomp') showToast('上だ！足が降ってくる！', 900);
+      k.warnT = 40; // 「！」マークで予告
     }
   } else {
     const a = k.cur; a.t++;
@@ -2379,7 +2414,7 @@ function startKaijuAir() {
   st = { space: true, kaijuAir: true, mod: SORTIES.space, mats0: { ...run.mats }, p, enemies: [], shots: [], ebul: [], drops: [], t: 0, motherAt: 1e9, mother: null, cleared: false, combo: 0, comboT: 0, finText: 0, camX: 0, helpers: [], hazards: [], support: newSupport(), city: makeAirCity(), burns: [] };
   st.kaiju = { isKaiju: true, air: true, name: rk.name, hp: rk.hp, maxHp: rk.maxHp, rage: rk.rage, ax: W - 222, ay: first ? 250 : 16, cd: 120, cur: null, t: 0, flash: 0, intro: first ? 1 : 0, paused: false };
   $('btnAttack').textContent = '撃つ';
-  showToast(first ? rk.name + '（全長' + rk.d.meters + 'm）が現れた！空から迎え撃て！' : rk.name + 'との再戦！', 2600);
+  showToast(first ? rk.name + '出現！' : '再戦！', 1600);
   SE.roar();
 }
 function makeAirCity() { const a = []; for (let x = -10; x < W + 40; x += Math.round(rand(16, 30))) a.push({ x, w: Math.round(rand(14, 26)), h: Math.round(rand(14, 46)), burn: 0 }); return a; }
@@ -2464,9 +2499,7 @@ function updateKaijuAir() {
       if (k.rage) pool.push('breath', 'spines', 'tail');
       const id = pick(pool);
       k.cur = { id, t: 0 };
-      if (id === 'breath') showToast('熱線が来る！狙いの線から逃げろ！', 1100);
-      if (id === 'tail') showToast('下から尻尾！上へ逃げろ！', 1000);
-      if (id === 'claw') showToast('腕が来る！離れろ！', 900);
+      k.warnT = 40;
     }
   } else {
     const a = k.cur; a.t++;
@@ -2636,7 +2669,12 @@ const SUPPORT = {
 };
 // 仲間：一度駆けつけた人は、その後の怪獣戦（再挑戦も）でずっと一緒に戦う
 const SUPPORT_CYCLE = { jk: [330, 900], jiisan: [420, 840], drunk: [270, 960] }; // [攻撃の間隔, 支援の間隔]（フレーム）
-function newSupport() { return { members: run.joined.map((id, i) => ({ id, t: 240, at: 120 + i * 70, bt: 400 + i * 150 })) }; }
+function newSupport() {
+  const ids = run.helped.filter((id, i, a) => a.indexOf(id) === i);
+  const S = { members: ids.map((id, i) => ({ id, t: run.joined.includes(id) ? 240 : -30 - i * 60, at: 150 + i * 70, bt: 420 + i * 150, flash: 0 })) };
+  for (const id of ids) if (!run.joined.includes(id)) run.joined.push(id);
+  return S;
+}
 function supportArrive(id) {
   if (!run.joined.includes(id)) run.joined.push(id);
   const S = st.support; if (!S || S.members.some((m) => m.id === id)) return;
@@ -2647,14 +2685,16 @@ function updateSupport() {
   if (st.buffAtk > 0) st.buffAtk--;
   const k = st.kaiju; if (!k || k.hp <= 0 || k.intro || k.paused) return;
   for (const m of S.members) {
-    m.t++;
-    if (--m.at <= 0) { supportAttack(m); m.at = SUPPORT_CYCLE[m.id][0]; }
+    m.t++; if (m.flash > 0) m.flash--;
+    if (m.t === 40) { allyFx.pulse[m.id] = 30; const q = supportPos(m, S.members.indexOf(m)); floaters.push({ icon: 'heart', x: q.x + 12, y: q.y - (st.space ? 4 : 60), life: 60, sc: 2 }); }
+    if (m.t < 40) continue;
+    if (--m.at <= 0) { supportAttack(m); m.at = SUPPORT_CYCLE[m.id][0]; m.flash = 14; }
     if (--m.bt <= 0) { supportBuff(m); m.bt = SUPPORT_CYCLE[m.id][1]; }
   }
 }
 function supportPos(a, i) {
   // 空中戦は画面の左上で飛びながら、地上戦は画面の左で一緒に戦う（来るときは画面の外から入ってくる）
-  const enter = Math.min(1, a.t / 40);
+  const enter = Math.max(0, Math.min(1, a.t / 40));
   if (st.space) return { x: -40 + (48 + i * 10) * enter, y: 66 + i * 36 + Math.sin((a.t + i * 30) / 14) * 4 };
   return { x: -30 + (40 + i * 26) * enter, y: 160 + i * 14 };
 }
@@ -2662,21 +2702,90 @@ function supportAttack(a) {
   const k = st.kaiju; if (!k || k.hp <= 0) return;
   const pw = power() * 2.2;
   a.fx = 24; SE.bigHit(); shake = Math.max(shake, 6);
-  if (Math.random() < 0.5) floaters.push({ text: SUPPORT[a.id].atk, x: 130, y: 60 + Math.random() * 20, life: 60, col: 'y' });
+
   if (k.air) { const R = kaRegions(k); kaijuAirDamage(pw, R.head.x + R.head.w / 2, R.head.y + R.head.h / 2, 'head'); a.tx = R.head.x + R.head.w / 2; a.ty = R.head.y + R.head.h / 2; }
   else { hitEnemy(k, { dmg: pw, face: 1, kind: 'big' }); a.tx = k.x - st.camX; a.ty = k.y - 80; }
-  if (a.id === 'drunk' && k.cur && !k.cur.stunned) { k.cd = Math.max(k.cd, 120); floaters.push({ text: '名刺が目に入った！', x: a.tx - 40, y: a.ty, life: 60, col: 'w' }); }
+  if (a.id === 'drunk' && k.cur && !k.cur.stunned) k.cd = Math.max(k.cd, 120);
+  // 当たったところに、その人の色の火花
+  const col = { jk: 'V', drunk: 'w', jiisan: 'o' }[a.id];
+  for (let i = 0; i < 16; i++) particles.push({ x: a.tx + (st.space ? 0 : st.camX), y: a.ty, vx: rand(-3, 3), vy: rand(-3, 2), life: 20, col: i % 3 ? col : 'y', world: !st.space });
 }
 function supportBuff(a) {
   const p = st.p, b = SUPPORT[a.id].buff;
   if (b === 'atk') st.buffAtk = 60 * 12;
   else if (b === 'heal') p.hp = Math.min(p.maxHp, p.hp + Math.max(4, Math.round(p.maxHp * 0.3)));
   else st.barrier = 2;
-  SE.coin(); floaters.push({ text: SUPPORT[a.id].buffName, x: p.x - (st.space ? 0 : st.camX), y: p.y - 80, life: 70, col: 'c' });
+  SE.coin(); a.flash = 14;
+  const px = p.x - (st.space ? 0 : st.camX), py = p.y - (st.space ? 30 : 50);
+  if (b === 'heal') for (let i = 0; i < 6; i++) floaters.push({ icon: 'plus', x: px + rand(-16, 16), y: py - rand(0, 24), life: 40 + i * 4, sc: 2 });
+  // 誰がしてくれたか：その人から自分へ光の粒が飛ぶ
+  const q = supportPos(a, st.support.members.indexOf(a));
+  for (let i = 0; i < 10; i++) { const u = i / 10; particles.push({ x: q.x + 12 + (px - q.x) * u + (st.space ? 0 : st.camX), y: q.y + (st.space ? 20 : -30) + (py - q.y) * u, vx: 0, vy: -0.3, life: 14 + i * 2, col: b === 'heal' ? 'g' : b === 'atk' ? 'o' : 'c', world: !st.space }); }
+}
+// 助けが要るお客さん：赤い「！」と、残り時間の輪と、汗
+function drawSOS(c, x, y) {
+  const h = st.helps && st.helps.find((h) => h.c === c && h.state === 'active'); if (!h) return;
+  const e = st.enemies.find((e) => e.harass === c && !e.gone);
+  const lim = e ? (e.kasu === 'nanpa' ? 420 : 132) : 1, u = e && e.state === 'act' ? Math.min(1, e.t / lim) : e && e.state === 'run' ? 1 : 0;
+  x = Math.round(x); y = Math.round(y);
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = u > 0.7 && frame % 10 < 5 ? '#ffffff' : '#ff3030'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - u)); ctx.stroke();
+  drawEmote('bang', x, y, frame % 30 < 15 ? 2 : 1.75);
+  if (frame % 24 < 18) drawEmote('sweat', x + 16, y + 10 + (frame % 24) / 4, 1);
+}
+// 右上：助けた人の顔の枠（助けると光る。怪獣戦では攻撃のたびに光り、下の線が次の攻撃までの時間）
+const allyFx = { ping: {}, pulse: {}, fly: [] };
+const ALLY_HEAD = {};
+function allyHead(id) {
+  const key = id === 'jk' && run.joined.includes('jk') ? 'magic' : id;
+  if (ALLY_HEAD[key]) return ALLY_HEAD[key];
+  const sp = SPR.ch[key + ':stand'] || SPR.ch[key + ':cheer'] || SPR.ch[id + ':stand']; if (!sp) return null;
+  const g = sp.img.getContext ? sp.img.getContext('2d') : null; let top = 0, cx = sp.w / 2;
+  if (g) { const d = g.getImageData(0, 0, sp.w, sp.h).data; outer: for (let y = 0; y < sp.h; y++) for (let x = 0; x < sp.w; x++) if (d[(y * sp.w + x) * 4 + 3] > 0) { top = y; break outer; } let xs = []; for (let y = top; y < top + 14 && y < sp.h; y++) for (let x = 0; x < sp.w; x++) if (d[(y * sp.w + x) * 4 + 3] > 0) xs.push(x); if (xs.length) cx = (Math.min(...xs) + Math.max(...xs)) / 2; }
+  const img = canvas(16, 16), ig = img.getContext('2d'); ig.drawImage(sp.img, Math.round(cx - 8), Math.max(0, top - 1), 16, 16, 0, 0, 16, 16);
+  return (ALLY_HEAD[key] = img);
+}
+function allySlotX(i) { return W - 26 - i * 22; }
+function drawAllyHUD() {
+  const ids = [];
+  if (st.support) for (const m of st.support.members) ids.push(m.id);
+  else { for (const id of run.helped.concat(run.helpFailed)) if (!ids.includes(id)) ids.push(id); if (st.helps) for (const h of st.helps) if (h.state === 'active' && !ids.includes(h.id)) ids.push(h.id); }
+  ids.forEach((id, i) => {
+    const x = allySlotX(i), y = 4, m = st.support && st.support.members.find((m) => m.id === id);
+    const helped = run.helped.includes(id), failed = run.helpFailed.includes(id) && !helped, active = !helped && !failed;
+    const pulse = allyFx.pulse[id] > 0 ? allyFx.pulse[id]-- : 0, ping = allyFx.ping[id] > 0;
+    if (ping && active) allyFx.ping[id] = 2;
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(x - 1, y - 1, 20, 20);
+    ctx.fillStyle = active ? (frame % 16 < 8 ? '#ff3030' : '#802020') : failed ? '#606060' : (pulse || (m && m.flash)) ? '#ffffff' : '#f8c840';
+    ctx.fillRect(x - 1, y - 1, 20, 2); ctx.fillRect(x - 1, y + 17, 20, 2); ctx.fillRect(x - 1, y - 1, 2, 20); ctx.fillRect(x + 17, y - 1, 2, 20);
+    const hd = allyHead(id); if (hd) { if (failed) ctx.globalAlpha = 0.35; ctx.drawImage(hd, x + 1, y + 1); ctx.globalAlpha = 1; }
+    if (failed) { ctx.fillStyle = '#c0c0c0'; for (let k = 0; k < 14; k++) { ctx.fillRect(x + 2 + k, y + 2 + k, 2, 2); } }
+    if (pulse) { ctx.strokeStyle = 'rgba(255,240,160,' + (pulse / 30).toFixed(2) + ')'; ctx.lineWidth = 2; const r = 12 + (30 - pulse) * 0.6; ctx.strokeRect(x + 8 - r, y + 8 - r, r * 2 + 2, r * 2 + 2); }
+    if (m && m.t >= 40) { const u = 1 - Math.max(0, m.at) / SUPPORT_CYCLE[id][0]; ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(x - 1, y + 20, 20, 3); ctx.fillStyle = m.flash ? '#ffffff' : '#f8c840'; ctx.fillRect(x - 1, y + 20, Math.round(20 * u), 3); }
+  });
+  // 助けた人の顔が、その場から右上の枠へ飛んでいく
+  for (const f of allyFx.fly) {
+    f.t++; const i = Math.max(0, ids.indexOf(f.id)), tx = allySlotX(i) + 1, ty = 5, u = Math.min(1, f.t / 40), e = u * u * (3 - 2 * u);
+    const x = f.x - 8 + (tx - f.x + 8) * e, y = f.y - 8 + (ty - f.y + 8) * e - Math.sin(u * Math.PI) * 30, sc = 2 - e;
+    const hd = allyHead(f.id); if (hd) ctx.drawImage(hd, Math.round(x), Math.round(y), Math.round(16 * sc), Math.round(16 * sc));
+    if (frame % 2 === 0) particles.push({ x: x + 8 + (st.space ? 0 : st.camX), y: y + 8, vx: rand(-0.5, 0.5), vy: rand(-0.5, 0.5), life: 14, col: 'y', world: !st.space });
+    if (f.t === 40) { allyFx.pulse[f.id] = 30; SE.coin(); }
+  }
+  allyFx.fly = allyFx.fly.filter((f) => f.t < 40);
+}
+// 怪獣の大技の前に、頭の上で赤い「！」が点滅
+function drawKaijuWarn() {
+  const k = st.kaiju; if (!k || !(k.warnT > 0) || k.hp <= 0) return;
+  k.warnT--; if (frame % 8 >= 5) return;
+  let x, y;
+  if (k.air) { const R = kaRegions(k); x = R.head.x + R.head.w / 2; y = R.head.y - 12; }
+  else { x = k.head.x - st.camX + 70 * KSC; y = k.head.y - 14; }
+  drawEmote('bang', Math.max(14, Math.min(W - 14, x)), Math.max(16, y), 3);
 }
 function drawSupport() {
   const S = st.support; if (!S) return;
   S.members.forEach((a, i) => {
+    if (a.t < 0) return; // まだ来ていない
     const pos = supportPos(a, i), x = Math.round(pos.x), y = Math.round(pos.y);
     const air = !!st.space, gy = air ? y + 50 : y + 10; // 足もとの高さ
     let spr, sx = x + 20, sy = y + 20;
@@ -2697,7 +2806,6 @@ function drawSupport() {
         drawImg(sp, x + 10 - sp.w / 2, fy - sp.h + 1, flip);
         if (k >= 94 && k < 108) { ctx.fillStyle = 'rgba(255,240,255,' + (1 - Math.abs(k - 100) / 8).toFixed(2) + ')'; ctx.fillRect(0, 0, W, H); }
         if (k === 100) { SE.success(); shake = 8; }
-        if (k > 100) text('変身！', x + 14, fy - 76, 12, 'p');
       } else {
         const spr = SPR.ch['magic:' + (a.fx > 0 ? 'broomCast' : 'broom')];
         const bob = Math.round(Math.sin(a.t / 12) * 3);
@@ -2727,7 +2835,6 @@ function drawSupport() {
         sx = x + 36; sy = y + 18;
       } else { const sp = SPR.ch['jiisan:' + (a.fx > 0 ? 'point' : a.t < 40 ? 'walk' + (Math.floor(a.t / 8) % 4) : 'stand')]; drawImg(sp, x + 10 - sp.w / 2, gy - sp.h + 1); sx = x + 24; sy = gy - 40; }
     }
-    if (a.t < 240 && a.t > 25) text(a.id === 'jk' && a.t < 150 ? 'あのときの女子高生' : a.id === 'drunk' && a.t < 70 ? 'あのときの酔っぱらい' : SUPPORT[a.id].name, x + 12, y - (st.space ? 6 : 58), 8, 'w');
     if (a.fx > 0 && a.tx !== undefined) {
       a.fx--;
       if (a.id === 'jk') { ctx.strokeStyle = 'rgba(170,90,240,.8)'; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(a.tx, a.ty); ctx.stroke(); ctx.strokeStyle = '#fff0a0'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(a.tx, a.ty); ctx.stroke(); }
@@ -2735,13 +2842,14 @@ function drawSupport() {
     }
   });
   if (st.barrier > 0) { const p = st.p, px = st.space ? p.x : p.x - st.camX, py = st.space ? p.y - 30 : p.y - 30 - p.z; ctx.strokeStyle = frame % 10 < 5 ? 'rgba(255,255,255,.8)' : 'rgba(160,230,255,.8)'; ctx.lineWidth = 2; ctx.beginPath(); if (st.space) { const c = spaceCenter(p), b = spaceBox(p); ctx.ellipse(c.x, c.y, b.w * 0.7, b.h * 0.8, 0, 0, Math.PI * 2); } else ctx.ellipse(px, py, 30, 40, 0, 0, Math.PI * 2); ctx.stroke(); }
-  if (st.buffAtk > 0) text('攻撃力アップ中', W / 2, H - 10, 8, 'p');
+  if (st.buffAtk > 0) { const p = st.p, px = st.space ? p.x : p.x - st.camX, py = st.space ? p.y : p.y - (p.z || 0); if (frame % 3 === 0) particles.push({ x: px + rand(-10, 10) + (st.space ? 0 : st.camX), y: py - rand(0, 50), vx: 0, vy: -1.2, life: 16, col: frame % 2 ? 'o' : 'y', world: !st.space }); }
+  drawKaijuWarn();
 }
 // 被弾をバリアで防ぐ（防いだらtrue）
 function barrierBlock() {
   if (!(st.barrier > 0)) return false;
   st.barrier--; st.p.inv = 40; SE.clank();
-  floaters.push({ text: 'バリア！', x: st.space ? st.p.x : st.p.x - st.camX, y: st.p.y - 70, life: 40, col: 'c' });
+  floaters.push({ text: 'カキーン', x: st.space ? st.p.x : st.p.x - st.camX, y: st.p.y - 70, life: 40, col: 'c' });
   return true;
 }
 
@@ -2757,11 +2865,10 @@ function triggerEmergency() {
   emergency = { t: 0 };
   $('emergency').style.display = 'block';
   SE.siren(); setTimeout(() => SE.roar(), 1200);
-  showToast('⚠ エマージェンシー！ 目的地に巨大怪獣が出現！', 2600);
+  showToast('⚠ 巨大怪獣！', 2000);
 }
 function emergencyUpdate() {
   emergency.t++;
-  if (emergency.t === 170) showToast('着陸までに倒さないと…！', 1600);
   if (emergency.t === 300) { $('emergency').style.display = 'none'; $('fade').style.opacity = 1; }
   if (emergency.t === 330) { emergency = null; startStage(true); $('fade').style.opacity = 0; }
   if (shake < 4) shake = 4;
@@ -2883,7 +2990,7 @@ function renderShop() {
     else if (q.steam) { ctx.fillStyle = 'rgba(252,252,252,' + (q.life / 60).toFixed(2) + ')'; ctx.fillRect(Math.round(q.x), Math.round(q.y), 3, 3); }
     else { ctx.fillStyle = P[q.col]; ctx.fillRect(Math.round(q.x), Math.round(q.y), 3, 3); }
   }
-  for (const f of floaters) text(f.text, Math.round(Math.min(W - 50, Math.max(50, f.x))), Math.round(f.y), 10, f.col);
+  for (const f of floaters) drawFloater(f, Math.round(Math.min(W - 50, Math.max(50, f.x))), Math.round(f.y));
   if (phase === 'emergency' && emergency) {
     // 遠くに怪獣の影
     const a = Math.min(1, emergency.t / 120);
@@ -3003,7 +3110,7 @@ function renderStreet() {
   if (z < 1) ctx.restore();
   if (k && k.hp > 0) drawKaijuMap(k);
   drawSupport();
-  for (const f of floaters) text(f.text, Math.round(Math.min(W - 40, Math.max(40, f.x))), Math.round(f.y), 10, f.col);
+  for (const f of floaters) drawFloater(f, Math.round(Math.min(W - 40, Math.max(40, f.x))), Math.round(f.y));
   if (st.goT > 0 && frame % 40 < 26) text('GO →', W - 60, 70, 18, 'y');
   if (st.city) {
     drawCityOverlay(); ctx.restore();
@@ -3117,7 +3224,6 @@ function drawLife(p) {
   text(Math.max(0, Math.ceil(p.hp)) + '/' + p.maxHp, 152, 26, 9, 'w', 'left');
 }
 function drawChargeHUD(p) {
-  if (st.chargeText && st.chargeText.t > 0) { st.chargeText.t--; text(st.chargeText.text, W / 2, 62, 16, 'y'); }
   if (!(p.charge > 0)) return;
   const px = st.space ? p.x : p.x - st.camX, py = st.space ? p.y - 80 : p.y - (p.ps.cart ? 112 : 72) - p.z;
   ctx.fillStyle = P.d; ctx.fillRect(Math.round(px - 16), Math.round(py), 32, 4);
@@ -3130,28 +3236,29 @@ function renderHUD() {
   // 着陸までの残り時間
   const left = run.T - elapsed();
   ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(W / 2 - 52, 3, 104, 15);
-  text('着陸まで ' + fmtTime(left), W / 2, 11, 9, run.kaijuStarted && !run.kaijuDead ? 'r' : 'w', 'center', false);
+  text('✈ ' + fmtTime(left), W / 2, 11, 9, run.kaijuStarted && !run.kaijuDead ? 'r' : 'w', 'center', false);
   if (phase === 'base') {
     ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(41, 4, 70, 15); drawNum('¥' + run.money, 44, 6, 'y');
   }
   if (phase === 'street' && st) {
     const p = st.p;
-    if (st.space) { drawLife(p); text('Lv' + run.lv + '　素材 ' + Object.values(run.mats).reduce((a, b) => a + b, 0) + '　¥' + run.money, 44, 40, 9, 'y', 'left'); if (st.combo >= 2) text(st.combo + ' HIT', W - 50, 30, 14, 'y'); const wid2 = WEAPON_IDS[p.weapon || 0]; text('具：' + INGR_NAME[wid2], W - 70, 54, 9, 'w', 'center'); if (st.finText > 0 && !(st.chargeText && st.chargeText.t > 0)) text((p.ps.missile && wid2 === 'chikuwa') ? 'おでんミサイル発射！' : COMBO_NAMES[wid2][2] + '！', W / 2, 52, 15, 'o'); drawChargeHUD(p); return; }
+    if (st.space) { drawLife(p); text('Lv' + run.lv + '  ¥' + run.money, 44, 40, 9, 'y', 'left'); if (st.combo >= 2) text(st.combo + ' HIT', W - 50, 30, 14, 'y'); drawChargeHUD(p); drawAllyHUD(); return; }
     drawLife(p);
     if (st.shopMode) {
       const r = Math.round(st.rep);
-      text('売上 ¥' + st.sales + '　評判 ' + '★'.repeat(r) + '☆'.repeat(5 - r), 44, 40, 9, 'y', 'left');
-      text('営業終了まで ' + fmtTime(run.shopEnd - elapsed()), 44, 52, 8, 'w', 'left');
-      if (!p.inStall && st.awayT > 30) { const sec = Math.floor(st.awayT / 60); text('屋台を空けて ' + sec + '秒', 44, 64, 9, sec >= 12 ? (frame % 20 < 10 ? 'r' : 'y') : sec >= 8 ? 'o' : 'w', 'left'); }
+      text('¥' + st.sales + ' ' + '★'.repeat(r) + '☆'.repeat(5 - r), 44, 40, 9, 'y', 'left');
+      // 営業の残り：夕日が沈んでいくバー
+      const u = Math.max(0, Math.min(1, 1 - (run.shopEnd - elapsed()) / Math.max(1, run.shopEnd - (st.shopStart || 0))));
+      ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(44, 49, 60, 3); ctx.fillStyle = '#f8a040'; ctx.fillRect(44, 49, Math.round(60 * u), 3); ctx.fillStyle = '#f8d040'; ctx.fillRect(43 + Math.round(60 * u), 47, 4, 4);
+      // 屋台を空けている間：屋台のマークが点滅して、だんだん赤くなる
+      if (!p.inStall && st.awayT > 30) { const sec = st.awayT / 60, col = sec >= 12 ? (frame % 20 < 10 ? '#f83030' : '#f8d040') : sec >= 8 ? '#f89030' : '#f8f0e0'; ctx.fillStyle = col; ctx.fillRect(44, 56, 14, 3); ctx.fillRect(45, 59, 2, 6); ctx.fillRect(55, 59, 2, 6); ctx.fillRect(44, 64, 14, 2); ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(62, 59, 40, 3); ctx.fillStyle = col; ctx.fillRect(62, 59, Math.round(40 * Math.min(1, sec / 14)), 3); }
     }
     const nm = Object.values(run.mats).reduce((a, b) => a + b, 0);
-    if (!st.shopMode) text('Lv' + run.lv + '　素材 ' + nm + '　¥' + run.money, 44, 40, 9, 'y', 'left');
+    if (!st.shopMode) text('Lv' + run.lv + '  ¥' + run.money, 44, 40, 9, 'y', 'left');
     if (st.combo >= 2) text(st.combo + ' HIT', W - 50, 30, 14, 'y');
     if (!st.shopMode) for (let i = 0; i < 3; i++) { ctx.fillStyle = i < p.step ? P.y : 'rgba(255,255,255,.25)'; ctx.fillRect(W - 76 + i * 14, 42, 10, 4); }
     const wid = WEAPON_IDS[p.weapon || 0];
-    text('具：' + INGR_NAME[wid], W - 70, 54, 9, 'w', 'center');
-    if (st.finText > 0 && !(st.chargeText && st.chargeText.t > 0)) text((p.ps.missile && wid === 'chikuwa') ? 'おでんミサイル発射！' : COMBO_NAMES[wid][2] + '！', W / 2, 52, 15, 'o');
-    drawChargeHUD(p);
+    drawChargeHUD(p); drawAllyHUD();
     if (st.city) drawCityHUD();
     const k = st.kaiju;
     if (k && k.hp > 0) {
@@ -3176,7 +3283,7 @@ function startGame() {
 }
 function toTitle() { closeDialog(); closePanels(); run = null; st = null; resetShop(); setPhase('title'); state = 'title'; $('emergency').style.display = 'none'; showScreen('titleScreen'); }
 function pauseGame() { state = 'pause'; showScreen('pauseScreen'); resetInputs(); }
-function resumeGame() { unlockAudio(); state = 'play'; showScreen(null); last = performance.now(); acc = 0; }
+function resumeGame() { unlockAudio(); resetInputs(); state = 'play'; showScreen(null); last = performance.now(); acc = 0; }
 function endGame(win, reason) {
   if (state === 'end') return;
   state = 'end'; resetInputs(); closeDialog(); closePanels(); $('emergency').style.display = 'none';
@@ -3186,7 +3293,7 @@ function endGame(win, reason) {
   $('endText').innerHTML = '売上 ¥' + run.money + '　戦った回数 ' + run.stages + '<br>屋台の進化：' + lv + '<br>助けた人：' + helped + '<br>残り時間 ' + fmtTime(run.T - elapsed());
   setTimeout(() => showScreen('endScreen'), 300);
 }
-function resetInputs() { for (const k in input) input[k] = false; for (const b of document.querySelectorAll('.btn')) b.classList.remove('on'); if (window.reapplyStick) window.reapplyStick(); }
+function resetInputs() { if (window.releaseButtons) window.releaseButtons(); for (const k in input) input[k] = false; for (const b of document.querySelectorAll('.btn')) b.classList.remove('on'); if (window.reapplyStick) window.reapplyStick(); }
 
 // 具材ボタン：いま持っている具の絵を出す（押すと次の具に替わる）
 const ingIcons = {};
@@ -3255,7 +3362,9 @@ function init() {
   $('versionLabel').textContent = 'バージョン ' + VERSION;
   $('startBtn').onclick = startGame;
   for (const b of document.querySelectorAll('.preset')) b.onclick = () => { $('tMin').value = b.dataset.m; };
-  $('resumeBtn').onclick = resumeGame;
+  // メニューのボタンは、指を離した瞬間に反応させる（click を待つと遅れたり、取りこぼしたりする）
+  const tap = (id, fn) => { const el = $(id); let down = false; el.addEventListener('pointerdown', () => { down = true; }); el.addEventListener('pointerup', (e) => { if (down) { down = false; e.preventDefault(); fn(); } }); el.addEventListener('pointerleave', () => { down = false; }); };
+  tap('resumeBtn', resumeGame);
   $('restartBtn').onclick = toTitle;
   $('againBtn').onclick = toTitle;
   $('skipBtn').onclick = () => { if (run) { run.skew += 60000; showToast('時間を1分進めた', 900); } resumeGame(); };
