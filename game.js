@@ -2,7 +2,7 @@
 // お昼：迷惑客をおでんで追い払いながら営業（さりげない人助け）→ 宇宙人襲来 → 生身のおじさんがベルトスクロールで戦う
 'use strict';
 
-const VERSION = 'proto-12';
+const VERSION = 'proto-12.1';
 let W = 400; const H = 216;
 
 // ---------- パレット ----------
@@ -521,7 +521,7 @@ function newRun(Tmin) {
   return {
     T, start: now(), skew: 0, shopEnd, helpAt: Math.min(shopEnd * 0.4, 12000), /* デバッグ用：人助けは早めに */ kaijuAt, kaijuStarted: false, kaijuDead: false,
     props, liar, known: {}, mats: {}, built: [], fails: 0, dmgBonus: 0, rumors: [],
-    money: 0, lv: 1, exp: 0, stock: [], partOffer: null, helped: [], assistUsed: false, stages: 0, expectedStages,
+    money: 0, lv: 1, exp: 0, stock: [], partOffer: null, helped: [], joined: [], stages: 0, expectedStages,
     bpKnown: 1, partLv: {}, kaiju: null, sortieOpts: [],
   };
 }
@@ -1526,12 +1526,15 @@ function playerDown() {
     return;
   }
   // 怪獣戦：助けた人が駆けつける（1回だけ）。いなければ自力で再挑戦
-  if (run.helped.length && !run.assistUsed) {
-    run.assistUsed = true; state = 'play';
-    const ev = HELP_EVENTS.find((e) => e.id === run.helped[0]);
+  // 怪獣戦でやられたとき、助けた人がまだ来ていなければ駆けつける（来た人は、そこから先ずっと一緒に戦う）
+  const newcomers = run.helped.filter((id) => !run.joined.includes(id));
+  if (newcomers.length) {
+    state = 'play';
+    const ev = HELP_EVENTS.find((e) => e.id === newcomers[0]);
     st.kaiju.paused = true;
     openDialog(ev.assist.name, ev.assist.lines, null, () => {
-      for (const id of run.helped) supportArrive(id, true);
+      for (const id of newcomers) supportArrive(id);
+      showToast('助けた人が仲間になった！ここからずっと一緒に戦う', 2200);
       p.hp = p.maxHp; p.inv = 120; st.kaiju.paused = false;
       showToast('助けた人が駆けつけた！', 1600);
     });
@@ -2424,33 +2427,35 @@ const SUPPORT = {
   jiisan: { name: '金持ちじいさん', atk: 'ヘリ部隊、撃てぇーい！', buff: 'heal', buffName: '物資投下（回復）！' },
   drunk:  { name: 'あのサラリーマン', atk: '名刺手裏剣！', buff: 'barrier', buffName: '名刺バリア！' },
 };
-function newSupport() { return { next: 60 * 10, i: 0, active: [] }; }
-function supportArrive(id, quick) { st.support.active.push({ id, t: quick ? 30 : 0 }); }
+// 仲間：一度駆けつけた人は、その後の怪獣戦（再挑戦も）でずっと一緒に戦う
+const SUPPORT_CYCLE = { jk: [330, 900], jiisan: [420, 840], drunk: [270, 960] }; // [攻撃の間隔, 支援の間隔]（フレーム）
+function newSupport() { return { members: run.joined.map((id, i) => ({ id, t: 0, at: 120 + i * 70, bt: 400 + i * 150 })) }; }
+function supportArrive(id) {
+  if (!run.joined.includes(id)) run.joined.push(id);
+  const S = st.support; if (!S || S.members.some((m) => m.id === id)) return;
+  S.members.push({ id, t: 0, at: 50 + S.members.length * 40, bt: 160 + S.members.length * 90 });
+}
 function updateSupport() {
   const S = st.support; if (!S) return;
   if (st.buffAtk > 0) st.buffAtk--;
-  if (run.helped.length && st.kaiju && st.kaiju.hp > 0 && !st.kaiju.intro && --S.next <= 0) {
-    const id = run.helped[S.i % run.helped.length]; S.i++;
-    supportArrive(id); S.next = 60 * 20; SE.success(); showToast(SUPPORT[id].name + 'が援護に来た！', 1400);
+  const k = st.kaiju; if (!k || k.hp <= 0 || k.intro || k.paused) return;
+  for (const m of S.members) {
+    m.t++;
+    if (--m.at <= 0) { supportAttack(m); m.at = SUPPORT_CYCLE[m.id][0]; }
+    if (--m.bt <= 0) { supportBuff(m); m.bt = SUPPORT_CYCLE[m.id][1]; }
   }
-  for (const a of S.active) {
-    a.t++;
-    if (a.t === 60) supportAttack(a);
-    if (a.t === 100) supportBuff(a);
-  }
-  S.active = S.active.filter((a) => a.t < 160);
 }
 function supportPos(a, i) {
-  // 空中戦は左上から飛んできて、地上戦は画面の左から走ってくる
-  const enter = Math.min(1, a.t / 30), leave = a.t > 130 ? (a.t - 130) / 30 : 0;
-  if (st.space) return { x: -40 + 110 * enter - 140 * leave + i * 8, y: 30 + i * 30 + Math.sin(a.t / 10) * 4 };
-  return { x: -30 + 70 * enter - 100 * leave, y: 150 + i * 10 };
+  // 空中戦は画面の左上で飛びながら、地上戦は画面の左で一緒に戦う（来るときは画面の外から入ってくる）
+  const enter = Math.min(1, a.t / 40);
+  if (st.space) return { x: -40 + (48 + i * 10) * enter, y: 66 + i * 36 + Math.sin((a.t + i * 30) / 14) * 4 };
+  return { x: -30 + (40 + i * 26) * enter, y: 160 + i * 14 };
 }
 function supportAttack(a) {
   const k = st.kaiju; if (!k || k.hp <= 0) return;
-  const pw = power() * 4.5;
-  a.fx = 24; SE.bigHit(); shake = 10;
-  floaters.push({ text: SUPPORT[a.id].atk, x: 120, y: 50, life: 70, col: 'y' });
+  const pw = power() * 2.2;
+  a.fx = 24; SE.bigHit(); shake = Math.max(shake, 6);
+  if (Math.random() < 0.5) floaters.push({ text: SUPPORT[a.id].atk, x: 130, y: 60 + Math.random() * 20, life: 60, col: 'y' });
   if (k.air) { const R = kaRegions(k); kaijuAirDamage(pw, R.head.x + R.head.w / 2, R.head.y + R.head.h / 2, 'head'); a.tx = R.head.x + R.head.w / 2; a.ty = R.head.y + R.head.h / 2; }
   else { hitEnemy(k, { dmg: pw, face: 1, kind: 'big' }); a.tx = k.x - st.camX; a.ty = k.y - 80; }
   if (a.id === 'drunk' && k.cur && !k.cur.stunned) { k.cd = Math.max(k.cd, 120); floaters.push({ text: '名刺が目に入った！', x: a.tx - 40, y: a.ty, life: 60, col: 'w' }); }
@@ -2464,7 +2469,7 @@ function supportBuff(a) {
 }
 function drawSupport() {
   const S = st.support; if (!S) return;
-  S.active.forEach((a, i) => {
+  S.members.forEach((a, i) => {
     const pos = supportPos(a, i), who = HELP_EVENTS.find((e) => e.id === a.id).who, spr = SPR['p_' + who + '_0'];
     const x = Math.round(pos.x), y = Math.round(pos.y);
     if (a.id === 'jiisan' && st.space) { // ヘリに乗って
@@ -2478,7 +2483,7 @@ function drawSupport() {
       ctx.drawImage(spr.flip, x, y - (st.space ? 0 : 50), Math.round(spr.w * 0.45), Math.round(spr.h * 0.45));
       if (a.id === 'jk' && frame % 4 < 2) { ctx.fillStyle = P.y; ctx.fillRect(x + rand(0, 20), y + rand(0, 50) - (st.space ? 0 : 50), 3, 3); }
     }
-    if (a.t < 60 && a.t > 25) text(SUPPORT[a.id].name, x + 12, y - (st.space ? 6 : 58), 8, 'w');
+    if (a.t < 120 && a.t > 25) text(SUPPORT[a.id].name, x + 12, y - (st.space ? 6 : 58), 8, 'w');
     if (a.fx > 0 && a.tx !== undefined) {
       a.fx--;
       const sx = x + 20, sy = y + (st.space ? 20 : -20);
