@@ -2,7 +2,7 @@
 // お昼：迷惑客をおでんで追い払いながら営業（さりげない人助け）→ 宇宙人襲来 → 生身のおじさんがベルトスクロールで戦う
 'use strict';
 
-const VERSION = 'proto-12.1';
+const VERSION = 'proto-13';
 let W = 400; const H = 216;
 
 // ---------- パレット ----------
@@ -398,6 +398,7 @@ function setupInput() {
   bindBtn('btnJump', () => { input.jump = true; input.jumpPressed = true; }, () => { input.jump = false; });
   bindBtn('btnAttack', () => { input.attackPressed = true; input.attack = true; }, () => { input.attack = false; });
   bindBtn('btnSwap', () => { input.swapPressed = true; });
+  bindBtn('btnExit', () => shopExit());
   bindBtn('btnPause', () => { if (state === 'play') pauseGame(); });
   $('dialog').addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) dialogNext(); });
 
@@ -407,6 +408,7 @@ function setupInput() {
     if (e.code === 'KeyZ' || e.code === 'Space') input.jumpPressed = true;
     if (e.code === 'KeyX') input.attackPressed = true;
     if (e.code === 'KeyC') input.swapPressed = true;
+    if (e.code === 'KeyE') shopExit();
     if (e.code === 'Escape' && state === 'play') pauseGame();
     syncKeys();
   });
@@ -474,7 +476,7 @@ let state = 'title';     // title / play / pause / end
 let phase = 'title';     // shop / invasion / base / street / emergency
 let frame = 0, shake = 0, particles = [], floaters = [];
 let run = null;
-function setPhase(ph) { phase = ph; document.body.dataset.phase = ph; }
+function setPhase(ph) { phase = ph; document.body.dataset.phase = ph; document.body.dataset.shop = ''; }
 const now = () => Date.now();
 const elapsed = () => (run ? now() - run.start + run.skew : 0);
 const frac = () => (run ? Math.min(1, elapsed() / run.T) : 0);
@@ -596,12 +598,12 @@ function startShopStage() {
   setPhase('street'); closePanels(); resetInputs();
   const L = run.shopEnd;
   st = { shopMode: true, p: newPlayer(), mod: SORTIES.shoten, fx: [], walls: [], enemies: [], shots: [], drops: [], camX: 0, zones: [], zone: 0, wave: 0, locked: true, camLock: 0, spawnQ: [], combo: 0, comboT: 0, goT: 0, cleared: false, finText: 0, kaiju: null, helpers: [], hazards: [], mats0: {},
-    cust: [], rep: 3, sales: 0, served: 0, lostC: 0, nextCust: 30, nextKasu: 60 * 12, serveCd: 0, bossAt: L * 0.72, bossDone: false, inv: null, downT: 0,
+    cust: [], awayT: 0, rep: 3, sales: 0, served: 0, lostC: 0, nextCust: 30, nextKasu: 60 * 12, serveCd: 0, bossAt: L * 0.72, bossDone: false, inv: null, downT: 0,
     helps: shuffle(['jk', 'jiisan', 'drunk']).slice(0, 2).map((id, i) => ({ id, at: L * (0.18 + i * 0.27) + rand(0, L * 0.08), state: 'wait' })) };
   st.p.inStall = true; st.p.x = IN_X; st.p.y = 178; st.p.face = 1;
   for (let i = 0; i < 2; i++) { const c = newShopCustomer(); if (c) { c.x = c.seat; c.y = SEAT_Y; c.state = 'wait'; } }
   $('btnAttack').textContent = '投げる';
-  showToast('お昼の営業開始！迷惑客は屋台の中からおでんで撃退だ！（上下で狙う・遠くの客は屋台から出て追え）', 3200);
+  showToast('お昼の営業開始！迷惑客は屋台の中からおでんで撃退！（上下で狙う・遠くの客は「屋台を出る」で追え）', 3200);
 }
 const shopFrac = () => Math.min(1, elapsed() / run.shopEnd);
 const repMul = () => 0.6 + st.rep * 0.2;
@@ -610,13 +612,41 @@ function addRep(d, x, y) {
   if (Math.abs(d) >= 0.3) floaters.push({ text: (d > 0 ? '評判↑' : '評判↓'), x: x - st.camX, y: y - 76, life: 60, col: d > 0 ? 'y' : 'r' });
 }
 // 屋台に出入りする（屋台の中では左右に動けず、上下で投げる列を選ぶ）
-function shopMove(p, mx) {
+// 屋台の出入り：左の出口から出る（ボタン）。外からは出口まで歩いて戻るか、ボタンで自動で戻る
+const STALL_DOOR_X = 14, STALL_DOOR_Y = 184;
+function shopExit() {
+  const p = st && st.p; if (!st || !st.shopMode || st.inv || !p) return;
   if (p.inStall) {
-    p.x = IN_X; if (p.atkT === 0) p.face = 1;
-    if (mx > 0) { if (++p.exitT > 8) { p.inStall = false; p.x = STALL_FRONT + 14; p.exitT = 0; SE.jump(); floaters.push({ text: '待てコラー！', x: p.x, y: p.y - 70, life: 50, col: 'w' }); } }
-    else p.exitT = 0;
-    input.jumpPressed = false;
-  } else if (mx < 0 && p.x <= STALL_FRONT + 16) { p.inStall = true; p.x = IN_X; p.face = 1; SE.plop(); }
+    p.inStall = false; p.x = STALL_DOOR_X; p.y = STALL_DOOR_Y; p.face = 1; p.autoReturn = false; SE.jump();
+    floaters.push({ text: pick(['ちょっと行ってくる！', '待てコラー！', 'すぐ戻る！']), x: p.x + 30, y: p.y - 70, life: 50, col: 'w' });
+  } else p.autoReturn = true;
+}
+function shopMove(p, mx, my) {
+  if (p.inStall) { p.x = IN_X; if (p.atkT === 0) p.face = 1; input.jumpPressed = false; return; }
+  if (mx || my) p.autoReturn = false;
+  if (p.autoReturn) { // 出口まで自動で歩いて戻る
+    const dx = STALL_DOOR_X - p.x, dy = STALL_DOOR_Y - p.y, sp = p.ps.speed * 1.2;
+    p.x += Math.sign(dx) * Math.min(Math.abs(dx), sp); p.y += Math.sign(dy) * Math.min(Math.abs(dy), sp * 0.7); p.face = dx < 0 ? -1 : 1;
+  }
+  if (p.x <= STALL_DOOR_X + 6 && (mx < 0 || p.autoReturn)) enterStall(p);
+}
+function enterStall(p) {
+  p.inStall = true; p.autoReturn = false; p.x = IN_X; p.face = 1; SE.plop();
+  // 長く空けていたら、お客さんにつつかれる
+  if (st.awayT > 60 * 8) { const c = st.cust.find((c) => seated(c)); if (c) { say(c, pick(['大将、どこ行ってたんだい！', '遅いよ大将〜', 'おでん冷めちゃったよ']), 'r'); addRep(-0.1, c.x, c.y); } }
+  st.awayT = 0;
+}
+// 屋台を空けている間：お客さんがつついてきて、だんだん不満がたまる
+function updateAway() {
+  const p = st.p;
+  if (p.inStall) { st.awayT = 0; return; }
+  st.awayT++;
+  const seatedC = st.cust.filter((c) => seated(c));
+  const pick1 = () => seatedC[Math.floor(Math.random() * seatedC.length)];
+  if (st.awayT === 60 * 4 && seatedC.length) say(pick1(), pick(['大将、どこ行くんだい？', 'あれ、大将？', '大将〜、お会計〜']), 'w');
+  if (st.awayT === 60 * 8 && seatedC.length) { say(pick1(), pick(['大将〜？おでん冷めちゃうよ〜', 'ちょっと大将〜！', '店ほったらかしかい！']), 'r'); SE.wrong(); }
+  // 12秒を過ぎると、待っている客から一人ずつ不満をこぼして早めに帰る
+  if (st.awayT > 60 * 12 && st.awayT % (60 * 5) === 0) { const c = st.cust.find((c) => c.state === 'wait'); if (c) custLeave(c, true, pick(['もういいや、帰る', '大将いないし…', 'また今度にするよ'])); }
 }
 // ---------- お客さん ----------
 function freeSeat() { return SEATS.find((sx) => !st.cust.some((c) => c.seat === sx && c.state !== 'leave' && c.state !== 'fly') && !st.enemies.some((e) => e.seat === sx && !e.gone)); }
@@ -648,16 +678,18 @@ function updateCustomers() {
       c.x += Math.sign(dx) * Math.min(Math.abs(dx), 1.5); c.y += Math.sign(dy) * Math.min(Math.abs(dy), 0.9);
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1) { c.state = 'wait'; c.t = 0; }
     } else if (c.state === 'wait') {
-      c.patience -= (yelling ? 2.5 : 1) / (60 * 32);
+      c.patience -= (yelling ? 2.5 : 1) * (st.awayT > 60 * 8 ? 2.5 : 1) / (60 * 32);
       if (c.patience <= 0) custLeave(c, true, yelling ? 'うるさくて味がしない！' : 'もういいよ！');
     } else if (c.state === 'eat') {
       if (c.t % 50 === 0 && Math.random() < 0.4) say(c, pick(['ほふっ、ほふっ', 'あちちっ', 'うまっ！']), 'w');
       if (--c.eatT <= 0) {
-        const pay = Math.round(c.pay * repMul() / 10) * 10;
+        const cold = st.awayT > 60 * 8; // 屋台を空けている間に食べ終わると、冷めていて払いが渋い
+        const pay = Math.round(c.pay * repMul() * (cold ? 0.6 : 1) / 10) * 10;
+        if (cold) say(c, 'ちょっと冷めてたなあ…', 'w');
         run.money += pay; st.sales += pay; st.served++; SE.coin(); addRep(0.1, c.x, c.y);
         floaters.push({ text: '+¥' + pay, x: c.x - st.camX, y: c.y - 60, life: 50, col: 'y' });
         if (Math.random() < 0.45 && ['salary', 'obachan', 'student'].includes(c.id)) { makeRumor(c.id); say(c, 'そういえばさ…（噂話）', 'w'); showToast('噂を耳にした（噂メモに記録）', 1400); }
-        else say(c, pick(['ごちそうさん！', 'また来るよ', 'たまご、世界一！']), 'y');
+        else if (!cold) say(c, pick(['ごちそうさん！', 'また来るよ', 'たまご、世界一！']), 'y');
         c.state = 'leave';
       }
     } else if (c.state === 'leave') { c.x += c.angry ? 2.4 : 1.5; c.y += (LANE_TOP + 1 - c.y) * 0.08; }
@@ -825,6 +857,7 @@ function shopTick() {
   const f = shopFrac();
   if (st.inv) { invasionTick(); return; }
   if (st.downT > 0) st.downT--;
+  updateAway();
   if (--st.nextCust <= 0) { newShopCustomer(); st.nextCust = Math.round(rand(200, 320) / repMul()); }
   updateCustomers();
   if (--st.nextKasu <= 0 && !st.enemies.some((e) => e.big && !e.gone)) {
@@ -1209,7 +1242,7 @@ function streetUpdate() {
   const half = ps.cart ? 50 : 14;
   const minX = (st.locked ? st.camLock : st.camX) + half, maxX = (st.locked ? st.camLock : st.camX) + W - half;
   p.x = Math.max(minX, Math.min(maxX, p.x));
-  if (st.shopMode) shopMove(p, mx);
+  if (st.shopMode) shopMove(p, mx, my);
   // ジャンプ（エンジンがあればダッシュ、プロペラがあれば長く浮く）
   if (input.jumpPressed && p.hurtT === 0) {
     if (ps.dash && p.z === 0 && p.dashT === 0) { p.dashT = 14; p.inv = Math.max(p.inv, 16); SE.jump(); }
@@ -1579,7 +1612,7 @@ function spaceUpdate() {
   if (input.left) mx -= 1; if (input.right) mx += 1; if (input.up) my -= 1; if (input.down) my += 1;
   const sp = ps.speed * 1.25;
   if (p.dashT > 0) { p.dashT--; p.x += 5; } else { p.x += mx * sp; p.y += my * sp; }
-  if (st.kaijuAir) { p.x = Math.max(60, Math.min(W - 240, p.x)); p.y = Math.max(98, Math.min(H - 4, p.y)); } // 上はHUDにかからないように
+  if (st.kaijuAir) { p.x = Math.max(40, Math.min(W - 150, p.x)); p.y = Math.max(98, Math.min(H - 4, p.y)); } // 上はHUDにかからないように
   else { p.x = Math.max(70, Math.min(W - 70, p.x)); p.y = Math.max(100, Math.min(H - 6, p.y)); }
   if (input.jumpPressed && p.dashT === 0) { p.dashT = 14; p.inv = Math.max(p.inv, 16); SE.jump(); }
   input.jumpPressed = false;
@@ -2092,7 +2125,7 @@ function updateKaiju() {
     if (k.intro === 1) { if (k.x > st.camX + W - 100) { k.x -= 2.2; if (k.t % 34 === 0) { shake = 10; SE.bigHit(); } } else { k.intro = 2; k.cur = { id: 'breath', t: 0, ty: LANE_TOP - 90, high: true }; showToast(k.name + 'が熱線を吐いた！', 1600); } return; }
   }
   if (st.zoom < 1 && !k.intro) st.zoom = Math.min(1, st.zoom + 0.012);
-  const wantX = st.camX + W - 100;
+  const wantX = st.camX + W - 72;
   if (!k.cur) {
     k.x += Math.sign(wantX - k.x) * Math.min(Math.abs(wantX - k.x), 0.6);
     k.head = kHeadHome(k);
@@ -2261,7 +2294,7 @@ function startKaijuAir() {
   const p = newPlayer(); p.x = 100; p.y = 150;
   const rk = run.kaiju, first = rk.hp >= rk.maxHp;
   st = { space: true, kaijuAir: true, mod: SORTIES.space, mats0: { ...run.mats }, p, enemies: [], shots: [], ebul: [], drops: [], t: 0, motherAt: 1e9, mother: null, cleared: false, combo: 0, comboT: 0, finText: 0, camX: 0, helpers: [], hazards: [], support: newSupport(), city: makeAirCity(), burns: [] };
-  st.kaiju = { isKaiju: true, air: true, name: rk.name, hp: rk.hp, maxHp: rk.maxHp, rage: rk.rage, ax: W - 300, ay: first ? 250 : 16, cd: 120, cur: null, t: 0, flash: 0, intro: first ? 1 : 0, paused: false };
+  st.kaiju = { isKaiju: true, air: true, name: rk.name, hp: rk.hp, maxHp: rk.maxHp, rage: rk.rage, ax: W - 222, ay: first ? 250 : 16, cd: 120, cur: null, t: 0, flash: 0, intro: first ? 1 : 0, paused: false };
   $('btnAttack').textContent = '撃つ';
   showToast(first ? rk.name + '（全長' + rk.d.meters + 'm）が現れた！空から迎え撃て！' : rk.name + 'との再戦！', 2600);
   SE.roar();
@@ -2274,7 +2307,7 @@ function kaRegions(k) {
   const h0 = kaPt(k, 14, 20), h1 = kaPt(k, 92, 64), b0 = kaPt(k, 66, 62), b1 = kaPt(k, 152, 200);
   return { head: { x: h0.x, y: h0.y, w: h1.x - h0.x, h: h1.y - h0.y }, body: { x: b0.x, y: b0.y, w: b1.x - b0.x, h: b1.y - b0.y } };
 }
-const clawBox = (k) => ({ x: k.ax - 110, y: k.ay + 100, w: 200, h: 130 });
+const clawBox = (k) => ({ x: k.ax - 90, y: k.ay + 100, w: 180, h: 130 });
 function endAtkAir(k, cd) { k.cur = null; k.weak = false; k.cd = Math.max(30, Math.round(cd * (k.rage ? 0.6 : 1) / Math.min(1.6, diff()))); }
 function updateKaijuAir() {
   const k = st.kaiju, p = st.p;
@@ -2287,7 +2320,7 @@ function updateKaijuAir() {
     if (k.ay < 22) { k.intro = 0; k.cur = { id: 'roar', t: 0 }; }
     return;
   }
-  k.ax = W - 300 + Math.sin(k.t / 70) * 6;
+  k.ax = W - 222 + Math.sin(k.t / 70) * 5; // 画面の右端に寄せて、おじさんが飛び回れる範囲を広くとる
   if (!k.cur) {
     if (--k.cd <= 0) {
       const pool = ['breath', 'spines', 'claw', 'tail', 'breath', 'spines', 'claw'];
@@ -2882,6 +2915,7 @@ function renderHUD() {
       const r = Math.round(st.rep);
       text('売上 ¥' + st.sales + '　評判 ' + '★'.repeat(r) + '☆'.repeat(5 - r), 44, 40, 9, 'y', 'left');
       text('営業終了まで ' + fmtTime(run.shopEnd - elapsed()), 44, 52, 8, 'w', 'left');
+      if (!p.inStall && st.awayT > 30) { const sec = Math.floor(st.awayT / 60); text('屋台を空けて ' + sec + '秒', 44, 64, 9, sec >= 12 ? (frame % 20 < 10 ? 'r' : 'y') : sec >= 8 ? 'o' : 'w', 'left'); }
     }
     const nm = Object.values(run.mats).reduce((a, b) => a + b, 0);
     if (!st.shopMode) text('Lv' + run.lv + '　素材 ' + nm + '　¥' + run.money, 44, 40, 9, 'y', 'left');
@@ -2928,6 +2962,8 @@ function resetInputs() { for (const k in input) input[k] = false; for (const b o
 
 function update() {
   frame++;
+  const shopState = phase === 'street' && st && st.shopMode && !st.inv ? (st.p.inStall ? 'in' : 'out') : '';
+  if (document.body.dataset.shop !== shopState) { document.body.dataset.shop = shopState; const ex = $('btnExit'); ex.textContent = shopState === 'out' ? '屋台に戻る' : '屋台を出る'; }
   // 怪獣の出現と時間切れのチェック（どの場面でも）
   if (run && !run.kaijuStarted && elapsed() >= run.kaijuAt && !dialog) triggerEmergency();
   if (run && elapsed() >= run.T && !run.kaijuDead) { endGame(false, '時間切れ…怪獣が空港に上陸してしまった'); return; }
@@ -2952,12 +2988,25 @@ function loop(t) {
   renderDebug();
   requestAnimationFrame(loop);
 }
+// 画面の欠け（ダイナミックアイランドやノッチ、ホームバー）を避けて、安全な範囲にゲーム画面を置く
+let safeBox = null, cvRect = { x: 0, y: 0, s: 1 };
+function safeInsets() {
+  if (!safeBox) { safeBox = document.createElement('div'); safeBox.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)'; document.body.appendChild(safeBox); }
+  const cs = getComputedStyle(safeBox);
+  return { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
+}
 function fit() {
-  const sw = window.innerWidth, sh = window.innerHeight;
-  const newW = Math.max(360, Math.min(480, Math.round(H * sw / sh)));
+  const sw = window.innerWidth, sh = window.innerHeight, ins = safeInsets();
+  // 左右は欠けている側をよける。上下は横向きではほぼ欠けないので、ホームバーぶんだけ少しよける
+  const aw = Math.max(200, sw - ins.l - ins.r), ah = Math.max(150, sh - ins.t - Math.min(ins.b, 12));
+  const newW = Math.max(360, Math.min(480, Math.round(H * aw / ah)));
   if (newW !== W) { W = newW; cv.width = W; cv.height = H; ctx.imageSmoothingEnabled = false; }
-  const scale = Math.min(sw / W, sh / H);
-  cv.style.width = Math.floor(W * scale) + 'px'; cv.style.height = Math.floor(H * scale) + 'px';
+  const scale = Math.min(aw / W, ah / H), cw = Math.floor(W * scale), ch = Math.floor(H * scale);
+  const left = Math.round(ins.l + (aw - cw) / 2), top = Math.round(ins.t + (ah - ch) / 2);
+  cv.style.width = cw + 'px'; cv.style.height = ch + 'px'; cv.style.left = left + 'px'; cv.style.top = top + 'px';
+  cvRect = { x: left, y: top, s: scale };
+  // 「屋台を出る」ボタンを屋台の左の出口のそばに置く
+  const ex = $('btnExit'); if (ex) { ex.style.left = Math.round(left + 4 * scale) + 'px'; ex.style.top = Math.round(top + 70 * scale) + 'px'; }
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') pauseGame(); });
 window.addEventListener('resize', fit);

@@ -20,7 +20,7 @@
     font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif; color: #fcfcfc;
   }
   body { position: fixed; inset: 0; }
-  #game { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); image-rendering: pixelated; image-rendering: crisp-edges; background: #000; }
+  #game { position: absolute; left: 0; top: 0; image-rendering: pixelated; image-rendering: crisp-edges; background: #000; }
   #controls { position: absolute; inset: 0; pointer-events: none; }
   #stickZone { position: absolute; left: 0; top: 0; bottom: 0; width: 45%; pointer-events: auto; }
   #stickBase, #stickKnob { position: absolute; border-radius: 50%; pointer-events: none; display: none; }
@@ -35,6 +35,9 @@
   #btnAttack { width: 88px; height: 88px; font-size: 15px; right: calc(env(safe-area-inset-right, 0px) + 128px); bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); }
   #btnJump { width: 78px; height: 78px; font-size: 14px; right: calc(env(safe-area-inset-right, 0px) + 36px); bottom: calc(env(safe-area-inset-bottom, 0px) + 70px); }
   #btnSwap { width: 58px; height: 58px; font-size: 13px; right: calc(env(safe-area-inset-right, 0px) + 150px); bottom: calc(env(safe-area-inset-bottom, 0px) + 124px); }
+  #btnExit { width: 62px; height: 62px; font-size: 12px; line-height: 1.15; background: rgba(120,40,0,.7); border-color: #fcb800; display: none; z-index: 2; }
+  body[data-shop="in"] #btnExit, body[data-shop="out"] #btnExit { display: flex; }
+  body[data-shop="out"] #btnExit { background: rgba(0,80,140,.7); }
   #btnPause { width: 44px; height: 44px; font-size: 16px; border-radius: 10px; left: calc(env(safe-area-inset-left, 0px) + 24px); top: calc(env(safe-area-inset-top, 0px) + 14px); }
   .shopBtn { width: 62px; height: 62px; font-size: 13px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); background: rgba(120,40,0,.6); }
   #add_tamago   { right: calc(env(safe-area-inset-right, 0px) + 22px); }
@@ -128,6 +131,7 @@
   <div class="btn" id="btnJump">ジャンプ</div>
   <div class="btn" id="btnSwap">具材</div>
   <div class="btn" id="btnPause">II</div>
+  <div class="btn" id="btnExit">屋台を出る</div>
 </div>
 
 <div id="emergency"></div>
@@ -193,7 +197,7 @@
 
 <div class="screen show" id="titleScreen">
   <h1>おでん要塞（仮）</h1>
-  <p style="font-size:12px;opacity:.75">試作その12（デバッグ版：短い時間でも最後まで遊べる）</p>
+  <p style="font-size:12px;opacity:.75">試作その13（デバッグ版：短い時間でも最後まで遊べる）</p>
   <p>移動時間を入力してください</p>
   <div class="tRow">
     <input id="tMin" type="number" inputmode="numeric" min="3" max="900" value="10"> <span>分</span>
