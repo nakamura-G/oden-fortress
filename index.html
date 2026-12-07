@@ -34,7 +34,9 @@
   .btn.on { background: rgba(252,184,0,.6); border-color: #fcb800; }
   #btnAttack { width: 88px; height: 88px; font-size: 15px; right: calc(env(safe-area-inset-right, 0px) + 128px); bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); }
   #btnJump { width: 78px; height: 78px; font-size: 14px; right: calc(env(safe-area-inset-right, 0px) + 36px); bottom: calc(env(safe-area-inset-bottom, 0px) + 70px); }
-  #btnSwap { width: 58px; height: 58px; font-size: 13px; right: calc(env(safe-area-inset-right, 0px) + 150px); bottom: calc(env(safe-area-inset-bottom, 0px) + 124px); }
+  #btnSwap img { width: 34px; height: auto; image-rendering: pixelated; pointer-events: none; }
+  #btnSwap .swapArrow { position: absolute; right: 4px; bottom: 2px; font-size: 11px; opacity: .8; pointer-events: none; }
+  #btnSwap { background: rgba(252,240,210,.35); width: 58px; height: 58px; font-size: 13px; right: calc(env(safe-area-inset-right, 0px) + 150px); bottom: calc(env(safe-area-inset-bottom, 0px) + 124px); }
   #btnExit { width: 62px; height: 62px; font-size: 12px; line-height: 1.15; background: rgba(120,40,0,.7); border-color: #fcb800; display: none; z-index: 2; }
   body[data-shop="in"] #btnExit, body[data-shop="out"] #btnExit { display: flex; }
   body[data-shop="out"] #btnExit { background: rgba(0,80,140,.7); }
@@ -129,7 +131,7 @@
   <div id="stickKnob"></div>
   <div class="btn" id="btnAttack">投げる</div>
   <div class="btn" id="btnJump">ジャンプ</div>
-  <div class="btn" id="btnSwap">具材</div>
+  <div class="btn" id="btnSwap" aria-label="具材を替える"></div>
   <div class="btn" id="btnPause">II</div>
   <div class="btn" id="btnExit">屋台を出る</div>
 </div>
@@ -197,7 +199,7 @@
 
 <div class="screen show" id="titleScreen">
   <h1>おでん要塞（仮）</h1>
-  <p style="font-size:12px;opacity:.75">試作その15.1（デバッグ版：短い時間でも最後まで遊べる）</p>
+  <p style="font-size:12px;opacity:.75">試作その15.2（デバッグ版：短い時間でも最後まで遊べる）</p>
   <p>移動時間を入力してください</p>
   <div class="tRow">
     <input id="tMin" type="number" inputmode="numeric" min="3" max="900" value="10"> <span>分</span>

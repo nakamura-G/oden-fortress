@@ -2,7 +2,7 @@
 // お昼：迷惑客をおでんで追い払いながら営業（さりげない人助け）→ 宇宙人襲来 → 生身のおじさんがベルトスクロールで戦う
 'use strict';
 
-const VERSION = 'proto-15.1';
+const VERSION = 'proto-15.2';
 let W = 400; const H = 216;
 
 // ---------- パレット ----------
@@ -3183,8 +3183,18 @@ function endGame(win, reason) {
 }
 function resetInputs() { for (const k in input) input[k] = false; for (const b of document.querySelectorAll('.btn')) b.classList.remove('on'); if (window.reapplyStick) window.reapplyStick(); }
 
+// 具材ボタン：いま持っている具の絵を出す（押すと次の具に替わる）
+const ingIcons = {};
+function updateSwapIcon() {
+  const id = phase === 'street' && st && st.p ? WEAPON_IDS[st.p.weapon || 0] : WEAPON_IDS[0];
+  const b = $('btnSwap'); if (!b || b.dataset.ing === id) return;
+  if (!ingIcons[id]) { const s = SPR['ing_' + id + '1'], c = canvas(s.w, s.h); c.getContext('2d').drawImage(s.img, 0, 0); ingIcons[id] = c.toDataURL(); }
+  b.dataset.ing = id;
+  b.innerHTML = '<img src="' + ingIcons[id] + '" alt="' + INGR_NAME[id] + '"><span class="swapArrow">⇄</span>';
+}
 function update() {
   frame++;
+  updateSwapIcon();
   const shopState = phase === 'street' && st && st.shopMode && !st.inv ? (st.p.inStall ? 'in' : 'out') : (phase === 'street' && nearStall() ? 'out' : '');
   if (document.body.dataset.shop !== shopState) { document.body.dataset.shop = shopState; const ex = $('btnExit'); ex.textContent = shopState === 'out' ? '屋台に戻る' : '屋台を出る'; }
   // 怪獣の出現と時間切れのチェック（どの場面でも）
