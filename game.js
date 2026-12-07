@@ -1,8 +1,8 @@
-// おでん要塞（仮） 試作その4
+// おでん要塞（仮） 試作その14
 // お昼：迷惑客をおでんで追い払いながら営業（さりげない人助け）→ 宇宙人襲来 → 生身のおじさんがベルトスクロールで戦う
 'use strict';
 
-const VERSION = 'proto-13';
+const VERSION = 'proto-14';
 let W = 400; const H = 216;
 
 // ---------- パレット ----------
@@ -42,8 +42,9 @@ function stallArt(s) {
     draw(R, D, T);
   });
   const back = mk((R, D, T) => {
-    R(13, 49, 274, 79, 'm');
-    for (let i = 22; i < 287; i += 18) R(i, 49, 1, 79, 'h');
+    R(13, 49, 274, 99, 'm');
+    for (let i = 22; i < 287; i += 18) R(i, 49, 1, 99, 'h');
+    R(13, 112, 274, 3, 'h'); // 棚（奥の壁）
     // お品書き
     const menu = ['大根', 'ちくわ', 'たまご', 'こんにゃく', 'もち巾着'];
     menu.forEach((t, i) => { R(148 + i * 27, 54, 23, 30, 'a'); R(148 + i * 27, 54, 23, 2, 'x'); T(t.length > 3 ? t.slice(0, 3) : t, 159.5 + i * 27, 67, 7, 'k'); T('¥' + (100 + i * 20), 159.5 + i * 27, 77, 6, 'R'); });
@@ -61,13 +62,13 @@ function stallArt(s) {
     R(241, 58, 28, 38, 'r'); R(243, 56, 24, 42, 'r'); R(241, 64, 28, 1, 'R'); R(241, 74, 28, 1, 'R'); R(241, 84, 28, 1, 'R');
     R(244, 60, 4, 30, 'z'); T('お', 255, 70, 13, 'k'); T('でん', 255, 86, 9, 'k');
     R(244, 96, 22, 3, 'k'); R(254, 99, 2, 5, 'k');
-    // カウンター
-    R(0, 128, 300, 6, 'Y'); R(0, 133, 300, 1, 'b');
-    R(4, 134, 292, 42, 'b');
-    for (let i = 28; i < 296; i += 24) R(i, 134, 1, 40, 'x');
+    // カウンター（座った人のひじの高さ）
+    R(0, 148, 300, 6, 'Y'); R(0, 153, 300, 1, 'b');
+    R(4, 154, 292, 22, 'b');
+    for (let i = 28; i < 296; i += 24) R(i, 154, 1, 20, 'x');
     R(4, 174, 292, 2, 'n');
-    R(14, 142, 66, 22, 'a'); R(14, 142, 66, 2, 'x'); T('おでん', 47, 154, 13, 'R');
-    R(130, 138, 76, 26, 'h'); R(132, 140, 72, 22, 'k');  // 火の窓
+    R(14, 156, 66, 17, 'a'); R(14, 156, 66, 2, 'x'); T('おでん', 47, 165, 11, 'R');
+    R(130, 156, 76, 18, 'h'); R(132, 158, 72, 14, 'k');  // 火の窓
     // 車輪
     for (const cx of [40, 262]) {
       D(cx, 180, 12, 'k'); D(cx, 180, 9, 'x'); D(cx, 180, 3, 'n');
@@ -77,37 +78,7 @@ function stallArt(s) {
   return { back, front, w: Wd, h: Hd };
 }
 
-// 店のおじさん（上半身。80x94、右向き）
-function ojisanShop(pose) {
-  return makeSprite(80, 94, (px, disc, oval) => {
-    // 体
-    px(22, 35, 38, 60, 'w'); px(22, 35, 5, 60, 'E'); px(56, 37, 4, 58, 'E');
-    px(27, 46, 30, 48, 'I'); px(27, 46, 30, 2, 'q'); px(32, 35, 3, 11, 'I'); px(49, 35, 3, 11, 'I');
-    oval(42, 62, 6, 6, 'w'); px(40, 59, 4, 6, 'I');                  // 前掛けの紋
-    // 首と頭
-    px(35, 30, 12, 6, 'S');
-    px(30, 10, 22, 22, 's'); px(32, 31, 18, 3, 's'); px(33, 33, 16, 1, 'S');
-    px(29, 14, 3, 8, 's'); px(29, 16, 2, 4, 'S');                     // 耳
-    px(51, 17, 3, 5, 's'); px(52, 21, 2, 1, 'S');                     // 鼻
-    px(29, 2, 24, 7, 'k'); px(31, 1, 18, 2, 'k'); px(29, 8, 4, 6, 'k'); px(33, 4, 6, 2, 'e'); // 髪（白髪まじり）
-    px(28, 7, 26, 5, 'w'); px(28, 11, 26, 1, 'E');                    // はちまき
-    px(23, 6, 6, 4, 'w'); px(20, 9, 5, 3, 'w'); px(22, 12, 4, 2, 'E');
-    if (pose === 'happy') { px(43, 17, 5, 1, 'k'); px(42, 18, 1, 1, 'k'); px(48, 18, 1, 1, 'k'); }
-    else { px(42, 15, 7, 2, 'k'); px(45, 17, 3, 3, 'k'); px(46, 17, 1, 1, 'w'); }
-    px(41, 24, 12, 3, 'k'); px(43, 27, 8, 1, 'k');                    // ひげ
-    px(48, 21, 3, 2, 'z');
-    if (pose === 'worry') { px(36, 13, 2, 4, 'C'); px(36, 17, 1, 1, 'c'); }
-    // 腕
-    if (pose === 'serve') {
-      px(54, 38, 12, 9, 'w'); px(63, 42, 12, 6, 's'); px(73, 41, 5, 7, 's');
-      px(70, 28, 1, 24, 'b'); px(73, 30, 1, 24, 'b');                // 菜箸
-    } else {
-      px(52, 38, 9, 22, 'w'); px(53, 58, 8, 10, 's'); px(54, 66, 10, 6, 's');
-    }
-  });
-}
-
-// 人物（左向き）。stand: 34x96 / sit: 46x84
+// 人物の名前（絵は chara.js）
 const PEOPLE = {
   salary:  { name: 'サラリーマン', hair: 'short', hairC: 'k', top: 'e', top2: 'd', bottom: 'e', shoes: 'k', detail: 'tie' },
   drunk:   { name: '酔ったサラリーマン', hair: 'short', hairC: 'k', top: 'e', top2: 'd', bottom: 'e', shoes: 'k', detail: 'looseTie', flush: true },
@@ -124,95 +95,6 @@ const PEOPLE = {
   nanpa:    { name: 'しつこい男', hair: 'short', hairC: 'Y', top: 'w', top2: 'E', bottom: 'B', shoes: 'w' },
   kurema:   { name: '大クレーマー', hair: 'perm', hairC: 'p', top: 'o', top2: 'R', bottom: 'I', skirt: true, shoes: 'n', detail: 'cardigan', glasses: true },
 };
-const PEOPLE_SC = { kurema: 1.0, isuwari: 0.74 }; // 戦う場面での大きさ（ふつうは0.62）
-const PK = 1.4; // 人物の拡大率（おじさんと同じくらいの大きさに）
-function person(id, pose, f, scale) {
-  const o = PEOPLE[id], PK = scale || 1.4;
-  const sit = pose === 'sit';
-  const w = sit ? 46 : 34, h = sit ? 84 : 96, ox = sit ? 12 : 0;
-  return makeSprite(Math.round(w * PK), Math.round(h * PK), (px0) => {
-    const px = (x, y, a, b, c) => {
-      let col, ww, hh;
-      if (typeof a === 'number') { ww = a; hh = b; col = c; } else { col = a; ww = b ?? 1; hh = c ?? 1; }
-      const x0 = Math.round(x * PK), y0 = Math.round(y * PK);
-      px0(x0, y0, col, Math.max(1, Math.round((x + ww) * PK) - x0), Math.max(1, Math.round((y + hh) * PK) - y0));
-    };
-    const X = (x) => x + ox;
-    // 胴体
-    const torsoH = sit ? 30 : 32;
-    px(X(7), 28, 20, torsoH, o.top); px(X(23), 28, 4, torsoH, o.top2);
-    if (o.detail === 'tie' || o.detail === 'looseTie') { px(X(11), 28, 8, 4, 'w'); px(X(13), 30, 4, o.detail === 'tie' ? 16 : 12, 'r'); if (o.detail === 'looseTie') px(X(12), 29, 6, 2, 'w'); }
-    if (o.detail === 'sailor') { px(X(7), 28, 20, 8, 'I'); px(X(7), 31, 20, 1, 'w'); px(X(11), 34, 8, 6, 'r'); px(X(7), 28 + torsoH - 3, 20, 3, 'w'); }
-    if (o.detail === 'buttons') { for (let i = 0; i < 4; i++) px(X(13), 31 + i * 7, 2, 2, 'y'); px(X(10), 28, 12, 3, 'd'); }
-    if (o.detail === 'cardigan') { px(X(12), 28, 6, torsoH, 'Y'); for (let i = 0; i < 3; i++) px(X(14), 33 + i * 8, 2, 2, 'w'); }
-    if (o.detail === 'vest') { px(X(11), 28, 8, torsoH, 'w'); px(X(13), 28, 4, 6, 'R'); px(X(12), 38, 2, 2, 'y'); }
-    // 下半身
-    if (sit) {
-      px(4, 56, 28, 9, o.skirt ? o.bottom : o.bottom);
-      if (o.skirt) { px(4, 65, 9, 15, 's'); if (o.socks) px(4, 72, 9, 8, 'w'); }
-      else px(4, 65, 9, 15, o.bottom);
-      px(0, 80, 14, 4, o.shoes);
-    } else {
-      const lA = f ? -3 : 0, lB = f ? 3 : 0;
-      if (o.skirt) {
-        px(7, 60, 20, 13, o.bottom);
-        px(10 + lA, 73, 5, 17, 's'); px(19 + lB, 73, 5, 17, 's');
-        if (o.socks) { px(10 + lA, 82, 5, 8, 'w'); px(19 + lB, 82, 5, 8, 'w'); }
-      } else { px(9 + lA, 60, 7, 30, o.bottom); px(18 + lB, 60, 7, 30, o.bottom); px(15, 60, 4, 4, o.bottom); }
-      px(7 + lA, 90, 10, 5, o.shoes); px(17 + lB, 90, 10, 5, o.shoes);
-    }
-    // 腕
-    if (sit) { px(X(4), 32, 14, 7, o.top); px(X(-6), 33, 10, 6, 's'); }
-    else { px(10, 30, 6, 24, o.top); px(10, 54, 6, 5, 's'); }
-    // 頭
-    px(X(13), 24, 8, 4, 'S');
-    px(X(9), 6, 16, 18, 's'); px(X(10), 24, 13, 2, 's');
-    px(X(21), 11, 3, 6, 'S');
-    px(X(7), 13, 2, 4, 's'); px(X(8), 17, 1, 1, 'S');
-    px(X(11), 12, 2, 2, 'k'); px(X(10), 10, 4, 1, o.hairC === 'E' ? 'e' : o.hairC);
-    px(X(10), 20, 4, 1, 'R');
-    if (o.flush) { px(X(10), 16, 4, 2, 'z'); px(X(16), 16, 3, 2, 'z'); }
-    if (o.hair === 'short') { px(X(9), 2, 17, 5, o.hairC); px(X(19), 6, 7, 6, o.hairC); px(X(9), 6, 4, 2, o.hairC); }
-    if (o.hair === 'perm') { px(X(6), 0, 22, 8, o.hairC); px(X(17), 6, 11, 11, o.hairC); px(X(5), 4, 5, 6, o.hairC); for (let i = 0; i < 5; i++) px(X(7 + i * 4), 1, 2, 2, 'w'); }
-    if (o.hair === 'long') { px(X(8), 1, 19, 6, o.hairC); px(X(19), 5, 9, sit ? 28 : 30, o.hairC); px(X(8), 6, 6, 3, o.hairC); }
-    if (o.hair === 'bald') { px(X(12), 4, 12, 3, 's'); px(X(19), 8, 6, 7, o.hairC); }
-    if (o.hair === 'cap') { px(X(8), 0, 19, 6, 'k'); px(X(4), 5, 9, 2, 'k'); px(X(15), 2, 3, 2, 'y'); px(X(19), 6, 6, 5, 'k'); }
-    if (o.glasses) { px(X(9), 11, 7, 1, 'k'); px(X(9), 14, 7, 1, 'k'); px(X(9), 11, 1, 4, 'k'); px(X(15), 11, 1, 4, 'k'); px(X(7), 12, 2, 1, 'k'); }
-    if (o.beard) { px(X(8), 19, 9, 3, 'w'); px(X(9), 22, 6, 3, 'w'); }
-  });
-}
-
-// 生身のおじさん（32x58、右向き）
-function ojisanStreet(pose) {
-  return makeSprite(32, 58, (px) => {
-    // 足
-    const legs = {
-      stand: [[12, 43, 0], [19, 43, 0]], walk0: [[10, 43, -1], [20, 43, 1]], walk1: [[14, 43, 1], [17, 43, -1]],
-      jump: [[11, 41, 0], [20, 39, 0]], hurt: [[10, 43, 0], [18, 43, 0]],
-    };
-    const lp = legs[pose] || legs.stand;
-    for (const [lx, ly] of lp) { px(lx, ly, 'q', 5, 55 - ly); px(lx - 1, 55, 'h', 7, 3); }
-    // 体
-    px(9, 19, 16, 16, 'w'); px(9, 19, 3, 16, 'E');
-    px(11, 23, 14, 21, 'I'); px(12, 19, 2, 4, 'I'); px(21, 19, 2, 4, 'I');
-    // 頭
-    px(15, 16, 6, 3, 'S');
-    px(11, 5, 13, 12, 's'); px(12, 17, 11, 1, 'S');
-    px(24, 9, 1, 3, 's'); px(11, 8, 2, 4, 'S');
-    px(11, 0, 13, 4, 'k'); px(11, 3, 2, 3, 'k');
-    px(10, 3, 15, 3, 'w'); px(7, 3, 3, 2, 'w'); px(5, 5, 3, 2, 'w');
-    px(19, 7, 4, 1, 'k'); px(20, 8, 2, 2, 'k');
-    px(19, 13, 6, 2, 'k'); px(20, 15, 4, 1, 'k');
-    if (pose === 'hurt') { px(19, 7, 4, 3, 's'); px(19, 8, 1, 1, 'k'); px(22, 8, 1, 1, 'k'); px(20, 9, 2, 1, 'k'); }
-    // 腕
-    if (pose === 'throw1') { px(20, 21, 10, 4, 'w'); px(28, 20, 4, 5, 's'); px(7, 22, 4, 10, 'w'); px(7, 32, 4, 3, 's'); }
-    else if (pose === 'throw2') { px(18, 17, 10, 4, 'w'); px(27, 15, 4, 5, 's'); px(4, 22, 7, 4, 'w'); px(2, 22, 3, 4, 's'); }
-    else if (pose === 'fin') { px(9, 6, 4, 14, 'w'); px(20, 6, 4, 14, 'w'); px(9, 3, 4, 4, 's'); px(20, 3, 4, 4, 's'); }
-    else if (pose === 'hurt') { px(4, 16, 6, 4, 'w'); px(2, 14, 3, 3, 's'); px(23, 18, 6, 4, 'w'); px(28, 16, 3, 3, 's'); }
-    else { px(8, 21, 4, 12, 'w'); px(8, 33, 4, 3, 's'); px(21, 21, 4, 12, 'w'); px(21, 33, 4, 3, 's'); }
-  });
-}
-
 // 宇宙人（30x50、左向き）。種類ごとに色と大きさが違う
 const ALIEN_KINDS = {
   g: { sc: 1, body: 'l', head: 'G', dark: 'L' },        // ふつう（殴る）
@@ -284,9 +166,10 @@ function buildSprites() {
   SPR.stallBig = stallArt(1);
   SPR.stallSmall = stallArt(0.5);
   SPR.stallMid = stallArt(STALL_SC);
-  for (const p of ['idle', 'serve', 'happy', 'worry']) SPR['ojiShop_' + p] = ojisanShop(p);
-  for (const p of ['stand', 'walk0', 'walk1', 'throw1', 'throw2', 'fin', 'hurt', 'jump']) SPR['oji_' + p] = ojisanStreet(p);
-  for (const id in PEOPLE) { SPR['p_' + id + '_sit'] = person(id, 'sit'); SPR['p_' + id + '_0'] = person(id, 'stand', 0); SPR['p_' + id + '_1'] = person(id, 'stand', 1); for (const f of [0, 1]) SPR['q_' + id + '_' + f] = person(id, 'stand', f, PEOPLE_SC[id] || 0.62); SPR['qs_' + id] = person(id, 'sit', 0, PEOPLE_SC[id] || 0.62); }
+  // 人物（chara.js で骨組みから描く）
+  SPR.ch = buildCharacters(SEAT_UP);
+  for (const p of ['stand', 'walk0', 'walk1', 'walk2', 'walk3', 'throw1', 'throw2', 'fin', 'hurt', 'jump', 'cheer']) SPR['oji_' + p] = SPR.ch['oji:' + p];
+  for (const [p, q] of [['idle', 'cook0'], ['idle2', 'cook1'], ['serve', 'serve'], ['happy', 'happy'], ['worry', 'worry']]) SPR['ojiShop_' + p] = SPR.ch['oji:big_' + q];
   for (const p of ['walk0', 'walk1', 'windup', 'punch', 'hurt', 'down']) for (const k in ALIEN_KINDS) SPR['al_' + k + '_' + p] = alien(p, k);
   for (const t of INGR) for (let s = 0; s < 3; s++) SPR['ing_' + t + s] = ingredient(t, s);
   SPR.chikuwa = makeSprite(15, 6, (px) => { px(0, 0, 'Y', 15, 6); px(2, 0, 'b', 3, 6); px(7, 0, 'b', 3, 6); px(12, 0, 'b', 2, 6); px(0, 1, 'h', 1, 4); px(14, 1, 'h', 1, 4); px(0, 2, 'k', 1, 2); });
@@ -294,7 +177,17 @@ function buildSprites() {
   SPR.heart = makeSprite(10, 9, (px) => { px(1, 0, 'r', 3, 1); px(6, 0, 'r', 3, 1); px(0, 1, 'r', 10, 3); px(1, 4, 'r', 8, 1); px(2, 5, 'r', 6, 1); px(3, 6, 'r', 4, 1); px(4, 7, 'r', 2, 1); px(1, 1, 'w', 2, 1); });
   SPR.heartEmpty = makeSprite(10, 9, (px) => { px(1, 0, 'd', 3, 1); px(6, 0, 'd', 3, 1); px(0, 1, 'd', 10, 3); px(1, 4, 'd', 8, 1); px(2, 5, 'd', 6, 1); px(3, 6, 'd', 4, 1); px(4, 7, 'd', 2, 1); });
   SPR.coin = makeSprite(8, 8, (px, disc) => { disc(4, 4, 3, 'y'); px(3, 2, 'Y', 1, 4); });
-  SPR.stool = makeSprite(22, 26, (px, disc, oval) => { oval(11, 3, 10, 3, 'r'); px(1, 3, 'R', 20, 2); px(9, 5, 4, 19, 'E'); px(3, 23, 16, 3, 'e'); });
+  // 屋台の丸いす（木の座面・3本脚・足かけ）。16x19、上が座面
+  SPR.stool = makeSprite(16, 19, (px) => {
+    px(1, 0, '#c8925a', 14, 1); px(0, 1, '#b07a44', 16, 2); px(0, 3, '#7a5030', 16, 1); px(1, 0, '#e0b07a', 5, 1);
+    px(2, 4, '#6a4428', 2, 15); px(12, 4, '#6a4428', 2, 15); px(7, 4, '#4e3220', 2, 14);
+    px(2, 11, '#8a5a34', 12, 1); px(2, 12, '#4e3220', 12, 1);
+    px(1, 18, '#3a2818', 4, 1); px(11, 18, '#3a2818', 4, 1);
+  });
+  // カウンターの上の小物（お皿のおでん・ビール瓶・湯のみ）
+  SPR.dish = makeSprite(12, 6, (px) => { px(1, 4, '#e8e4da', 10, 1); px(0, 3, '#f4f2ec', 12, 1); px(2, 5, '#a8a49a', 8, 1); px(2, 0, '#e8c070', 3, 3); px(2, 0, '#b88a40', 3, 1); px(6, 1, '#f4f4ea', 3, 2); px(9, 0, '#8a6a4a', 2, 3); px(5, -0, '#c08a50', 1, 3); });
+  SPR.beer = makeSprite(4, 12, (px) => { px(1, 0, '#6a3a18', 2, 3); px(0, 3, '#7a4418', 4, 9); px(0, 6, '#f0e8d0', 4, 3); px(1, 6, '#c82828', 2, 1); px(0, 3, '#a05a20', 1, 9); });
+  SPR.cup = makeSprite(5, 5, (px) => { px(0, 0, '#d8ccb0', 5, 5); px(0, 0, '#f0e8d4', 5, 1); px(1, 2, '#3a6a4a', 3, 1); });
   // 素材アイコン（12x12）
   SPR.mat_metal = makeSprite(12, 12, (px) => { px(1, 2, 'E', 10, 8); px(1, 2, 'w', 10, 1); px(2, 4, 'e', 1, 5); px(9, 3, 'w', 1, 1); px(1, 9, 'e', 10, 1); });
   SPR.mat_gear = makeSprite(12, 12, (px, disc) => { disc(6, 6, 5, 'e'); for (const [x, y] of [[5, 0], [5, 10], [0, 5], [10, 5]]) px(x, y, 'e', 2, 2); disc(6, 6, 2, 'd'); px(5, 5, 'E', 2, 2); });
@@ -567,14 +460,14 @@ function makeRumor(source) {
 // =====================================================================
 const GROUND = 204;
 const STALL_X = 10, STALL_Y = GROUND - 192;
-const POT = { x: 118, y: 100, w: 130, slots: 4 };
+const POT = { x: 118, y: 120, w: 130, slots: 4 };
 const HEAT_NAMES = ['消', '弱', '中', '強'], HEAT_TARGET = [12, 55, 78, 100];
 let shop; // 拠点やタイトルの背景用（鍋の見た目だけ）
 function resetShop() {
   shop = { slots: ['daikon', 'tamago', 'chikuwa', 'konnyaku'].map((t) => ({ type: t, done: 75 })), temp: 75, heat: 2, seats: [], ojiPose: 'idle', poseT: 0, event: null, dialog: null };
 }
 const stageOf = (d) => (d < 60 ? 0 : d <= 100 ? 1 : 2);
-function say(c, msg, col) { floaters.push({ text: msg, x: c ? c.x - (st ? st.camX : 0) : W / 2, y: c ? c.y - 66 : 86, life: 90, col: col || 'w' }); }
+function say(c, msg, col) { if (c) { c.talkT = 80; c.mood = col === 'r' ? 'lookAngry' : col === 'y' ? 'lookHappy' : 'look'; } floaters.push({ text: msg, x: c ? c.x - (st ? st.camX : 0) : W / 2, y: c ? c.y - 66 : 86, life: 90, col: col || 'w' }); }
 
 // 屋台まわりの配置
 const STALL_SC = 0.62, STALL_L = 2, STALL_W = Math.ceil(300 * STALL_SC), STALL_FRONT = STALL_L + STALL_W;
@@ -582,6 +475,7 @@ const STALL_BASE = 158, STALL_TOP = STALL_BASE - Math.ceil(192 * STALL_SC);
 const IN_X = 36;                  // 屋台の中のおじさんの位置（屋台の左側）
 const SEATS = [96, 128, 160];     // カウンターの前の丸椅子
 const SEAT_Y = 163;
+const SEAT_UP = 19;               // 丸いすの座面の高さ（人物の座り絵の下から座面まで）
 const THROW_RANGE = 200;          // 屋台の中から投げて届く距離
 const KASU = {
   donari:   { name: '怒鳴る客', hp: 3, spd: 0.9, lines: ['おい！ちくわが曲がってるぞ！', '大根が丸すぎるんだよ！', '店長呼べ！', '俺はお客様だぞ！'] },
@@ -615,6 +509,7 @@ function addRep(d, x, y) {
 // 屋台の出入り：左の出口から出る（ボタン）。外からは出口まで歩いて戻るか、ボタンで自動で戻る
 const STALL_DOOR_X = 14, STALL_DOOR_Y = 184;
 function shopExit() {
+  if (st && st.city) { cityReturn(); return; }
   const p = st && st.p; if (!st || !st.shopMode || st.inv || !p) return;
   if (p.inStall) {
     p.inStall = false; p.x = STALL_DOOR_X; p.y = STALL_DOOR_Y; p.face = 1; p.autoReturn = false; SE.jump();
@@ -795,7 +690,7 @@ function updateKasu(e) {
       e.y += Math.sin(e.t / 25) * 0.9; e.x += Math.sin(e.t / 60) * 0.6 - 0.2; e.face = -1;
       if (e.x < STALL_FRONT + 60) e.x = STALL_FRONT + 60;
       for (const c of st.cust) if (c.state === 'walk' && Math.abs(c.x - e.x) < 14 && Math.abs(c.y - e.y) < 8) custLeave(c, true, '酒くさっ！帰る！');
-      if (--e.cd <= 0 && e.x < W - 20) { e.cd = Math.round(rand(150, 220)); st.hazards.push({ kind: 'can', x: e.x - 10, y: p.inStall ? p.y : e.y, vx: -2.6, life: 200, dmg: 1 }); kasuSay(e, 'うぃっ！カンパ〜イ！'); }
+      if (--e.cd <= 0 && e.x < W - 20) { e.cd = Math.round(rand(150, 220)); st.hazards.push({ kind: 'can', x: e.x - 10, y: p.inStall ? p.y : e.y, vx: -2.6, life: 200, dmg: 1 }); e.tossT = 24; kasuSay(e, 'うぃっ！カンパ〜イ！'); }
       if (e.t % 220 === 0) kasuSay(e);
       break;
     case 'thief': case 'nanpa': updateHelpKasu(e, moveTo); break;
@@ -897,17 +792,38 @@ function invasionTick() {
   if (v.t === 380) { startStage(); $('fade').style.opacity = 0; }
 }
 // ---------- 営業の描画 ----------
+// おじさん（頭のてっぺんの位置で置く。絵は上に5ドットの余白がある）
+function drawOji(pose, cx, top, flip) { const s = SPR['oji_' + pose] || SPR.oji_stand; drawImg(s, cx - s.w / 2, top - 5, flip); }
+const COUNTER_Y = STALL_TOP + Math.round(148 * STALL_SC);   // カウンターの天板
+const STALL_FRONT_BOTTOM = STALL_TOP + Math.round(176 * STALL_SC);
 function drawShopStall() {
   const sp = SPR.stallMid, p = st.p, cam = st.camX;
   drawImg(sp.back, STALL_L - cam, STALL_TOP);
-  // 屋台の中のおじさん（上半身がカウンターの上に見える）
+  // 屋台の中のおじさん：ふだんは正面を向いて鍋の番。投げるときだけ横を向く
   if (p.inStall && !(p.inv > 0 && frame % 4 < 2)) {
-    const pose = p.hurtT > 0 ? 'hurt' : p.pose.startsWith('throw') || p.pose === 'fin' ? p.pose : 'stand';
-    drawImg(SPR['oji_' + pose], IN_X - 16 - cam, STALL_TOP + 47 - (p.atkT > 0 ? 3 : 0));
-    if (p.pose === 'fin') ctx.drawImage(SPR.bigChikuwa.img, Math.round(IN_X - 20 - cam), Math.round(STALL_TOP + 30));
+    const side = p.hurtT > 0 || p.atkT > 0 || p.pose === 'fin';
+    const headTop = COUNTER_Y - 31 - (p.atkT > 0 ? 2 : 0);
+    ctx.save(); ctx.beginPath(); ctx.rect(STALL_L - cam, 0, STALL_W, STALL_FRONT_BOTTOM); ctx.clip();
+    if (side) drawOji(p.hurtT > 0 ? 'hurt' : p.pose.startsWith('throw') || p.pose === 'fin' ? p.pose : 'throw1', IN_X - cam, headTop);
+    else {
+      const worry = st.awayT > 0 || st.enemies.some((e) => !e.gone && (e.state === 'sit' || e.state === 'yell' || e.state === 'film'));
+      const serving = st.serveCd > 10;
+      const key = serving ? 'serve' : worry && frame % 120 < 60 ? 'worry' : 'cook' + (Math.floor(frame / 24) % 2);
+      const b = SPR.ch['oji:front_' + key];
+      drawImg(b, IN_X - b.w / 2 - cam, headTop - 1);
+    }
+    ctx.restore();
+    if (p.pose === 'fin') ctx.drawImage(SPR.bigChikuwa.img, Math.round(IN_X - 20 - cam), Math.round(headTop - 18));
   }
+  drawShopPot(cam);
   drawImg(sp.front, STALL_L - cam, STALL_TOP);
-  for (const x of SEATS) { ctx.drawImage(SPR.stool.img, Math.round(x - 8 - cam), SEAT_Y - 17, 16, 18); }
+  // カウンターの上：座っているお客さんのお皿と飲み物
+  for (const c of st.cust) if (seated(c)) {
+    if (c.state === 'eat') drawImg(SPR.dish, c.x + 5 - cam, COUNTER_Y - 4);
+    if (c.id === 'salary' || c.id === 'drunk') drawImg(SPR.beer, c.x - 13 - cam, COUNTER_Y - 10);
+    else if (c.state === 'eat' || c.t > 60) drawImg(SPR.cup, c.x - 11 - cam, COUNTER_Y - 4);
+  }
+  for (const x of SEATS) drawImg(SPR.stool, x - 8 - cam, SEAT_Y + 2 - SEAT_UP);
   // 狙っている列（屋台の中から届く範囲）
   if (p.inStall) {
     const y = Math.round(p.y);
@@ -917,31 +833,74 @@ function drawShopStall() {
     ctx.fillStyle = P.y; ctx.fillRect(Math.round(STALL_FRONT - 4 - cam), y - 3, 5, 6);
   }
 }
+// おでんの角鍋（カウンターの奥。具が顔を出して、湯気が立つ）
+function drawShopPot(cam) {
+  const x = Math.round(54 - cam), y = COUNTER_Y - 7;
+  ctx.fillStyle = '#e8c070'; ctx.fillRect(x + 3, y - 3, 4, 3); ctx.fillStyle = '#f4f2e8'; ctx.fillRect(x + 9, y - 2, 4, 2);
+  ctx.fillStyle = '#8a6a4a'; ctx.fillRect(x + 15, y - 4, 3, 4); ctx.fillStyle = '#c89a5a'; ctx.fillRect(x + 21, y - 6, 1, 6); ctx.fillStyle = '#e8d8a0'; ctx.fillRect(x + 19, y - 3, 5, 3);
+  ctx.fillStyle = '#d8dcdc'; ctx.fillRect(x, y, 30, 1); ctx.fillStyle = '#a8acae'; ctx.fillRect(x, y + 1, 30, 6); ctx.fillStyle = '#7a7e82'; ctx.fillRect(x, y + 6, 30, 1); ctx.fillRect(x + 10, y + 1, 1, 5); ctx.fillRect(x + 20, y + 1, 1, 5);
+  for (let i = 0; i < 3; i++) { const t = (frame + i * 23) % 60; ctx.fillStyle = 'rgba(255,255,255,' + (0.45 * (1 - t / 60)).toFixed(2) + ')'; ctx.fillRect(x + 5 + i * 9 + Math.round(Math.sin((frame + i * 20) / 9) * 2), y - 4 - Math.round(t / 3), 2, 3); }
+}
+// 座っているお客さん（後ろ姿）のポーズ
+function seatPose(c) {
+  if (c.talkT > 0) return c.mood || 'look';
+  if (c.sleepy) return 'sleep';
+  if (c.state === 'eat') { const k = (c.t + c.seat) % 96; return k < 22 ? 'eat' : k > 70 && (c.id === 'salary' || c.id === 'drunk') ? 'drink' : 'rest'; }
+  if (c.state === 'wait') { if (c.patience < 0.35) return (c.t % 90 < 45) ? 'lookAngry' : 'rest'; return (c.t + c.seat * 3) % 300 < 40 ? 'look' : 'rest'; }
+  return 'rest';
+}
+function chSpr(id, pose) { return SPR.ch[id + ':' + pose] || SPR.ch[id + ':stand']; }
 function drawCustomer(c) {
+  if (c.talkT > 0) c.talkT--;
   if (c.hitCd > 0 && frame % 4 < 2) return;
   if (seated(c)) {
-    const spr = SPR['qs_' + c.id];
-    drawImg(spr, c.x - spr.w / 2 - st.camX, SEAT_Y - spr.h + 2);
-    const x = c.x - spr.w / 2 - st.camX, y = SEAT_Y - spr.h + 2;
-    if (c.state === 'wait') { ctx.fillStyle = P.d; ctx.fillRect(Math.round(x), Math.round(y - 6), spr.w, 3); ctx.fillStyle = c.patience > 0.35 ? P.g : P.r; ctx.fillRect(Math.round(x), Math.round(y - 6), Math.round(spr.w * Math.max(0, c.patience)), 3); }
-    else { const ing = SPR['ing_' + (c.dish || (c.dish = pick(INGR))) + '1']; ctx.drawImage(ing.img, Math.round(x - 4), Math.round(y + 18), Math.round(ing.w * 0.6), Math.round(ing.h * 0.6)); if (c.sleepy && frame % 60 < 40) text('Zz', x + spr.w, y - 4, 8, 'w'); }
+    const spr = chSpr(c.id, 'seat_' + seatPose(c));
+    const x = c.x - spr.w / 2 - st.camX, y = SEAT_Y + 2 - spr.h;
+    drawImg(spr, x, y);
+    const top = y + spr.h - SEAT_UP - 34;
+    if (c.state === 'wait') { ctx.fillStyle = P.d; ctx.fillRect(Math.round(c.x - 9 - st.camX), Math.round(top - 6), 18, 3); ctx.fillStyle = c.patience > 0.35 ? P.g : P.r; ctx.fillRect(Math.round(c.x - 9 - st.camX), Math.round(top - 6), Math.round(18 * Math.max(0, c.patience)), 3); }
+    else if (c.sleepy && frame % 60 < 40) text('Zz', c.x + 10 - st.camX, top + 2, 8, 'w');
     return;
   }
-  const spr = SPR['q_' + c.id + '_' + (Math.floor(c.t / 8) % 2)];
-  const x = c.x - spr.w / 2 - st.camX, y = c.y - spr.h - (c.z || 0);
+  const moving = c.state === 'walk' || c.state === 'leave';
+  const spr = c.state === 'fly' ? chSpr(c.id, 'fly') : chSpr(c.id, moving ? 'walk' + (Math.floor(c.t / (c.angry ? 5 : 7)) % 4) : 'stand');
+  const x = c.x - spr.w / 2 - st.camX, y = c.y - spr.h + 1 - (c.z || 0);
   if (c.state === 'fly') { ctx.save(); ctx.translate(Math.round(x + spr.w / 2), Math.round(y + spr.h / 2)); ctx.rotate(c.t * 0.3); ctx.drawImage(spr.img, -spr.w / 2, -spr.h / 2); ctx.restore(); return; }
-  drawImg(spr, x, y, c.state === 'leave');
+  drawImg(spr, x, y, c.state !== 'leave');
+}
+// 迷惑客のポーズ
+function kasuPose(e) {
+  const id = e.kasu, t = e.t, wf = (r) => 'walk' + (Math.floor(t / r) % 4), rf = (r) => 'run' + (Math.floor(t / r) % 4);
+  switch (e.state) {
+    case 'launch': return [id, 'fly'];
+    case 'stun': return [id, 'stun'];
+    case 'yell': return [id, 'yell' + (Math.floor(t / 14) % 2)];
+    case 'film': return [id, 'film' + (Math.floor(t / 40) % 2)];
+    case 'act': return [id, id === 'nanpa' ? 'lean' : 'reach'];
+    case 'idle': return [id, 'point'];
+    case 'shout': return [id, 'shout'];
+    case 'run': return id === 'thief' ? ['thief_bag', rf(4)] : [id, rf(5)];
+    case 'flee': return SPR.ch[id + ':run0'] ? [id, rf(5)] : [id, wf(5)];
+    default:
+      if (id === 'drunk') return [id, e.tossT > 0 ? 'toss' : 'drunk' + (Math.floor(t / 30) % 2)];
+      if (id === 'thief' && e.sneaky) return [id, 'sneak' + (Math.floor(t / 12) % 2)];
+      return [id, wf(id === 'isuwari' || id === 'kurema' ? 10 : 7)];
+  }
 }
 function drawKasu(e) {
   if (e.flash && frame % 2) return;
+  if (e.tossT > 0) e.tossT--;
   const id = e.kasu;
-  if (e.state === 'sit') { const spr = SPR['qs_' + id]; drawImg(spr, e.x - spr.w / 2 - st.camX, SEAT_Y - spr.h + 2); drawKasuOver(e, e.x - st.camX, SEAT_Y - spr.h + 2); return; }
-  const walking = e.state === 'walk' || e.state === 'flee' || e.state === 'run';
-  const spr = SPR['q_' + id + '_' + (walking ? Math.floor(e.t / 7) % 2 : 0)];
-  const x = e.x - spr.w / 2 - st.camX, y = e.y - spr.h - (e.z || 0);
-  if (e.state === 'launch') { ctx.save(); ctx.translate(Math.round(x + spr.w / 2), Math.round(y + spr.h / 2)); ctx.rotate(e.rot); ctx.drawImage(spr.img, -spr.w / 2, -spr.h / 2); ctx.restore(); if (e.sayT > 0) drawKasuOver(e, e.x - st.camX, y); return; }
-  drawImg(spr, x, y, e.face > 0);
-  drawKasuOver(e, e.x - st.camX, y);
+  if (e.state === 'sit') {
+    const spr = chSpr(id, 'seat_' + (e.sayT > 0 ? 'lookAngry' : 'rest'));
+    const x = e.x - spr.w / 2 - st.camX, y = SEAT_Y + 2 - spr.h;
+    drawImg(spr, x, y); drawKasuOver(e, e.x - st.camX, y + spr.h - SEAT_UP - 36); return;
+  }
+  const [cid, pose] = kasuPose(e), spr = chSpr(cid, pose);
+  const x = e.x - spr.w / 2 - st.camX, y = e.y - spr.h + 1 - (e.z || 0), head = y + spr.h - (e.big ? 88 : 62);
+  if (e.state === 'launch') { ctx.save(); ctx.translate(Math.round(x + spr.w / 2), Math.round(y + spr.h / 2)); ctx.rotate(e.rot); ctx.drawImage(spr.img, -spr.w / 2, -spr.h / 2); ctx.restore(); if (e.sayT > 0) drawKasuOver(e, e.x - st.camX, head); return; }
+  drawImg(spr, x, y, e.face < 0);
+  drawKasuOver(e, e.x - st.camX, head);
 }
 function drawKasuOver(e, fx0, y) {
   const fx = Math.round(fx0);
@@ -951,10 +910,8 @@ function drawKasuOver(e, fx0, y) {
     ctx.fillStyle = P.r; ctx.fillRect(ax + 1, ay + 1, 3, 3); ctx.fillRect(ax + 5, ay + 1, 3, 3); ctx.fillRect(ax + 1, ay + 5, 3, 3); ctx.fillRect(ax + 5, ay + 5, 3, 3);
   }
   if (e.kasu === 'satsuei' && !e.gone) {
-    ctx.fillStyle = P.e; ctx.fillRect(fx - 16, Math.round(y + 2), 1, 22); ctx.fillStyle = P.d; ctx.fillRect(fx - 19, Math.round(y - 2), 7, 9); ctx.fillStyle = frame % 30 < 15 ? P.r : P.c; ctx.fillRect(fx - 18, Math.round(y - 1), 5, 2);
     if (e.state === 'film') { ctx.fillStyle = P.d; ctx.fillRect(fx - 14, Math.round(y - 16), 28, 4); ctx.fillStyle = P.r; ctx.fillRect(fx - 14, Math.round(y - 16), Math.round(28 * e.film), 4); text('● LIVE', fx, Math.round(y - 22), 7, 'r'); }
   }
-  if (e.kasu === 'thief' && e.state === 'run' && !e.gone) { ctx.fillStyle = P.n; ctx.fillRect(fx - 4, Math.round(y + 26), 8, 6); }
   if (e.big && !e.gone) { ctx.fillStyle = P.d; ctx.fillRect(fx - 20, Math.round(y - 10), 40, 4); ctx.fillStyle = P.p; ctx.fillRect(fx - 20, Math.round(y - 10), Math.round(40 * Math.max(0, e.hp) / e.maxHp), 4); }
   if (e.state === 'shout' && e.t < 40 && frame % 6 < 3) { ctx.fillStyle = 'rgba(255,60,60,.5)'; ctx.fillRect(0, Math.round(e.aimY - 34), fx, 3); }
   if (e.sayT > 0 && e.line) {
@@ -1151,10 +1108,10 @@ const SORTIES = {
   eki: { name: '駅前ロータリー', desc: '敵が多いが、素材がよく落ちる', extra: 2, dropMul: 1.7, tint: 'rgba(255,120,30,.16)' },
   roji: { name: '裏路地', desc: '親玉が強いが、お金と経験値が多い', bossMul: 1.5, moneyMul: 2, expMul: 1.3, tint: 'rgba(20,0,70,.38)' },
   space: { name: '大空', desc: '雲の上で空中母艦を叩く。経験値が多い', space: true, expMul: 1.3 },
+  city: { name: '街へ出る', desc: '街じゅうを自由に歩いて、宇宙人に占拠された場所を取り戻す' },
 };
 function rollSortie() {
-  const ground = shuffle(['shoten', 'eki', 'roji']).slice(0, 2);
-  run.sortieOpts = (isBuilt('wing') ? ['space'] : []).concat(ground);
+  run.sortieOpts = ['city'].concat(isBuilt('wing') ? ['space'] : []);
 }
 function openSortie() {
   closePanels(); $('sortiePanel').classList.add('show');
@@ -1170,6 +1127,7 @@ function startStage(kaiju, modId) {
   if (kaiju && isBuilt('wing')) { startKaijuAir(); return; } // 空を飛べるなら空中戦
   const mod = SORTIES[modId || 'shoten'];
   if (!kaiju && mod.space) { startSpace(mod); return; }
+  if (!kaiju) { startCity(); return; } // 地上は街じゅうを自由に歩く
   setPhase('street'); closePanels(); resetInputs();
   const bossPool = ['brute'].concat(run.stages >= 2 ? ['guard'] : [], run.stages >= 3 ? ['gunner'] : []);
   st = { p: newPlayer(), mod, fx: [], walls: [], enemies: [], shots: [], drops: [], camX: 0, zones: [], zone: 0, wave: -1, locked: true, camLock: 0, spawnQ: [], combo: 0, comboT: 0, goT: 0, cleared: false, finText: 0, kaiju: null, helpers: [], hazards: [], mats0: { ...run.mats }, bossType: pick(bossPool) };
@@ -1222,12 +1180,14 @@ function spawnEnemy(type) {
   if (type === 'shield' || e.btype === 'guard') e.guard = true;
   st.enemies.push(e);
   if (big) showToast('中ボス：' + BOSS_NAMES[e.btype] + 'だ！', 1400);
+  return e;
 }
 
 function streetUpdate() {
   if (st.space) { spaceUpdate(); return; }
   const p = st.p, ps = p.ps;
-  for (const s of st.spawnQ) if (--s.at === 0) spawnEnemy(s.t);
+  if (st.city && st.trans) { cityUpdate(); updateParticles(); return; }
+  for (const s of st.spawnQ) if (--s.at === 0) { if (s.g) citySpawn(s); else spawnEnemy(s.t); }
   st.spawnQ = st.spawnQ.filter((s) => s.at > 0);
 
   const busy = p.atkT > 0 || p.hurtT > 0;
@@ -1240,7 +1200,7 @@ function streetUpdate() {
   if (mx && p.atkT === 0 && p.dashT === 0) p.face = mx;
   p.y = Math.max(LANE_TOP, Math.min(LANE_BOT, p.y));
   const half = ps.cart ? 50 : 14;
-  const minX = (st.locked ? st.camLock : st.camX) + half, maxX = (st.locked ? st.camLock : st.camX) + W - half;
+  const minX = st.city ? half : (st.locked ? st.camLock : st.camX) + half, maxX = st.city ? AREA_W - half : (st.locked ? st.camLock : st.camX) + W - half;
   p.x = Math.max(minX, Math.min(maxX, p.x));
   if (st.shopMode) shopMove(p, mx, my);
   // ジャンプ（エンジンがあればダッシュ、プロペラがあれば長く浮く）
@@ -1276,7 +1236,7 @@ function streetUpdate() {
   else if (p.atkT > 0 && ps.cart && ps.hover) p.pose = 'stand';
   else if (p.atkT > 0) p.pose = p.step === 3 ? (p.atkT > 22 ? 'fin' : 'throw1') : (p.step === 2 ? 'throw2' : 'throw1');
   else if (p.z > 0) p.pose = 'jump';
-  else if (mx || my) { p.walkT++; p.pose = Math.floor(p.walkT / 8) % 2 ? 'walk1' : 'walk0'; }
+  else if (mx || my) { p.walkT++; p.pose = 'walk' + (Math.floor(p.walkT / 7) % 4); }
   else p.pose = 'stand';
 
   if (input.swapPressed) swapWeapon();
@@ -1285,8 +1245,10 @@ function streetUpdate() {
   if (st.kaiju) updateKaiju();
   updateHelpers();
   if (st.shopMode) shopTick();
+  if (st.city) cityUpdate();
 
-  if (st.locked) st.camX += (st.camLock - st.camX) * 0.1;
+  if (st.city) st.camX += (Math.max(0, Math.min(AREA_W - W, p.x - W / 2)) - st.camX) * 0.15;
+  else if (st.locked) st.camX += (st.camLock - st.camX) * 0.1;
   else if (!st.cleared) {
     st.camX += (Math.max(st.camX, p.x - W * 0.45) - st.camX) * 0.1;
     const nz = st.zone + 1;
@@ -1815,7 +1777,7 @@ function renderSpaceBody() {
     const sm = SPR.stallSmall, sx = p.x - 75, sy = p.y - sm.h + 10 + Math.round(Math.sin(frame / 10) * 2);
     for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? P.y : P.o; ctx.fillRect(Math.round(sx - 10 - i * 6 - (frame % 3) * 2), Math.round(sy + 70 + i), 8, 6); } // 噴射
     drawImg(sm.back, sx, sy);
-    drawImg(SPR.oji_stand, sx + 60, sy + 22);
+    drawOji('stand', sx + 76, sy + 22);
     drawImg(sm.front, sx, sy);
     drawStallMods(sx, sy, 0.5, false);
     const bx = sx + 150;
@@ -2028,7 +1990,7 @@ const KAIJU_NAME = [['ガ', 'ゴ', 'ド', 'ザ', 'ボ', 'ギ', 'ジャ', 'ベ'],
 const KW = 200, KH = 200;   // 元の絵の大きさ
 const KSC = 2.4;            // 戦うときの拡大率（全身は約480ドット＝画面の高さの2倍以上）
 const KFOOT = 87;           // 元の絵で、前足の中心のx
-let kaijuSpr = null, kaijuGlow = null, kaijuBody = null, kaijuBodyGlow = null, kaijuHead = null, kaijuHeadGlow = null;
+let kaijuSpr = null, kaijuGlow = null, kaijuBody = null, kaijuBodyGlow = null, kaijuHead = null, kaijuHeadGlow = null, kaijuBodyNA = null, kaijuHeadOpen = null, kaijuArm = null;
 // 部分ごとに描く（頭を動かせるように、胴体と頭を別の絵にする）
 function drawKaijuPart(px, oval, d, glow, part) {
   const [c1, c2, pc] = KAIJU_COLS[d.col];
@@ -2044,13 +2006,19 @@ function drawKaijuPart(px, oval, d, glow, part) {
     px(74, 160, c1, 26, 30); px(116, 156, c1, 28, 34); oval(86, 162, 16, 12, c1); oval(130, 160, 17, 12, c1);
     px(66, 188, c1, 36, 10); px(110, 188, c1, 38, 10);
     for (const x of [66, 76, 86, 110, 121, 132]) px(x, 196, 'w', 5, 4);
-    px(60, 104, c1, 22, 9); px(54, 108, c1, 8, 8); px(50, 112, 'w', 3, 4); px(55, 115, 'w', 3, 4);
+    if (part !== 'bodyNA') { px(60, 104, c1, 22, 9); px(54, 108, c1, 8, 8); px(50, 112, 'w', 3, 4); px(55, 115, 'w', 3, 4); }
     oval(82, 64, 22, 26, c1);
   }
-  if (part !== 'body') {
+  if (part !== 'body' && part !== 'bodyNA') {
     oval(56, 42, 30, 20, c1); px(22, 44, c1, 40, 16); px(18, 50, c1, 12, 10);
-    px(20, 58, c2, 40, 4);
-    for (let i = 0; i < 6; i++) px(22 + i * 6, 56, 'w', 3, 3);
+    if (part === 'headOpen') { // 口を大きく開けた頭（下あごが下がる）
+      px(18, 54, '#5a1018', 40, 12); px(22, 56, '#8a2030', 30, 6);
+      for (let i = 0; i < 6; i++) { px(22 + i * 6, 54, 'w', 3, 3); px(24 + i * 6, 63, 'w', 3, 3); }
+      px(18, 66, c1, 40, 6); px(20, 70, c2, 34, 3);
+    } else {
+      px(20, 58, c2, 40, 4);
+      for (let i = 0; i < 6; i++) px(22 + i * 6, 56, 'w', 3, 3);
+    }
     px(18, 46, 'k', 3, 3);
     px(50, 32, 'y', 10, 6); px(54, 33, 'k', 4, 4); px(55, 33, 'w', 1, 1); px(48, 30, 'k', 13, 2);
     if (d.horn === 'one') { for (let i = 0; i < 12; i++) px(66 + i, 26 - i, 'w', 4, 3); }
@@ -2066,6 +2034,26 @@ function buildKaijuSprites(d) {
   kaijuBody = mk(false, 'body'); kaijuBodyGlow = mk(true, 'body');
   const head = (glow) => makeSprite(KHEAD.w, KHEAD.h, (px, disc, oval) => drawKaijuPart((x, y, a, b, c) => px(x - KHEAD.x, y - KHEAD.y, a, b, c), (cx, cy, rx, ry, col) => oval(cx - KHEAD.x, cy - KHEAD.y, rx, ry, col), d, glow, 'head'));
   kaijuHead = head(false); kaijuHeadGlow = head(true);
+  // 空中戦の体の部品（腕を別に動かす・口を開ける）
+  kaijuBodyNA = mk(false, 'bodyNA');
+  const headOpen = () => makeSprite(KHEAD.w, KHEAD.h + 16, (px, disc, oval) => drawKaijuPart((x, y, a, b, c) => px(x - KHEAD.x, y - KHEAD.y, a, b, c), (cx, cy, rx, ry, col) => oval(cx - KHEAD.x, cy - KHEAD.y, rx, ry, col), d, false, 'headOpen'));
+  kaijuHeadOpen = headOpen();
+  kaijuArm = makeKaijuArm(d);
+}
+// 怪獣の腕（肩を原点に、下へ伸びる。爪は前＝左を向く）。KARM.ox, oy が肩
+const KARM = { w: 70, h: 132, ox: 40, oy: 10 };
+function makeKaijuArm(d) {
+  const [c1, c2] = KAIJU_COLS[d.col];
+  return makeSprite(KARM.w, KARM.h, (px, disc, oval) => {
+    const O = KARM.ox, Y = KARM.oy;
+    oval(O, Y + 4, 13, 12, c1);                                  // 肩
+    for (let i = 0; i < 52; i++) { const w = 22 - i * 0.12; px(Math.round(O - w / 2 - i * 0.12), Y + i, c1, Math.round(w), 1); } // 上腕
+    oval(O - 6, Y + 54, 11, 10, c1);                              // ひじ
+    for (let i = 0; i < 46; i++) { const w = 17 - i * 0.1; px(Math.round(O - 8 - w / 2 - i * 0.28), Y + 54 + i, c1, Math.round(w), 1); } // 前腕
+    for (let i = 0; i < 40; i++) px(O - 2 - i * 0.15, Y + 56 + i, c2, 3, 1);   // 腕の内側
+    oval(O - 22, Y + 102, 12, 9, c1);                             // 手
+    for (const [cx, cy] of [[-34, 100], [-36, 108], [-30, 114]]) { for (let i = 0; i < 9; i++) px(O + cx - i, Y + cy + Math.round(i * 0.5), 'w', Math.max(1, 4 - Math.floor(i / 3)), 2); }
+  });
 }
 function makeKaijuDesign() {
   const name = '大怪獣' + pick(KAIJU_NAME[0]) + pick(KAIJU_NAME[1]) + pick(KAIJU_NAME[2]);
@@ -2174,7 +2162,7 @@ function updateKaiju() {
         smashBuildings(a.sx - 12, a.sx + 12);
         if (p.z < 16 && Math.abs(p.x - a.sx) < 26) hurtPlayer(a.sx + 30, 2);
       }
-      if (a.t > 74) endAtk(k, 70);
+      if (a.t > 76) endAtk(k, 70);
     } else if (a.id === 'stomp') {
       // もう片方の巨大な足が、空から降ってくる。衝撃波が左右に走る（跳んでかわす）
       if (a.t === 56) {
@@ -2255,21 +2243,33 @@ function drawKaijuFront(k) {
   if (a.id === 'stomp') {
     // 足の裏（前足の部分を切り出して、上から降らせる）
     const fy = a.t < 56 ? -260 + Math.min(1, a.t / 56) ** 2 * (LANE_BOT + 10 - (-260) - 48 * KSC) : a.t < 80 ? LANE_BOT + 10 - 48 * KSC : LANE_BOT + 10 - 48 * KSC - (a.t - 80) * 14;
-    ctx.drawImage(kaijuBody.img, 62, 152, 44, 48, Math.round(a.tx - 22 * KSC - cam), Math.round(fy), Math.round(44 * KSC), Math.round(48 * KSC));
+    // 足だけでなく、空から伸びるすねも描く（巨大な足が降ってくると分かるように）
+    const [c1, c2] = KAIJU_COLS[run.kaiju.d.col], fx = Math.round(a.tx - 22 * KSC - cam);
+    ctx.fillStyle = P[c1]; ctx.fillRect(fx + 14, -20, Math.round(44 * KSC) - 34, Math.round(fy) + 30);
+    ctx.fillStyle = P[c2]; ctx.fillRect(fx + 22, -20, 10, Math.round(fy) + 30);
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(fx + Math.round(44 * KSC) - 30, -20, 10, Math.round(fy) + 30);
+    if (a.t < 56 && a.t > 30) { ctx.fillStyle = 'rgba(255,255,255,.5)'; for (let i = 0; i < 5; i++) ctx.fillRect(fx + 10 + i * 20, Math.round(fy) - 30 - (frame * 7 + i * 13) % 40, 2, 18); }
+    ctx.drawImage(kaijuBody.img, 62, 152, 44, 48, fx, Math.round(fy), Math.round(44 * KSC), Math.round(48 * KSC));
   }
-  if (a.id === 'tail' && a.t >= 40 && a.t < 66) {
-    const [c1, c2] = KAIJU_COLS[run.kaiju.d.col], x = Math.round(a.sx - cam), y = LANE_TOP - 18;
-    ctx.fillStyle = P[c1]; ctx.fillRect(x, y, W + 200, 46); ctx.fillStyle = P[c2]; ctx.fillRect(x, y + 34, W + 200, 12);
-    ctx.fillStyle = P[c1]; ctx.beginPath(); ctx.moveTo(x, y + 23); ctx.lineTo(x + 30, y - 4); ctx.lineTo(x + 30, y + 50); ctx.fill();
-    for (let i = 40; i < W + 200; i += 34) { ctx.fillStyle = P.E; ctx.fillRect(x + i, y - 10, 12, 10); }
-    ctx.fillStyle = 'rgba(255,255,255,.6)'; for (let i = 0; i < 4; i++) ctx.fillRect(x - 14 - i * 10, y + 6 + i * 9, 10, 2);
-  }
+  if (a.id === 'tail') drawKaTail(kgTail(k));
+}
+// 地上戦の尻尾：怪獣の後ろで振りかぶり（高く持ち上げてしならせる）→ 道を手前から奥へなぎ払う
+function kgTail(k) {
+  const a = k.cur, t = a.t, cam = st.camX, A = { x: k.x + 70 - cam, y: LANE_TOP - 70 };
+  const hi = { x: k.x - 90 - cam, y: LANE_TOP - 170 };
+  let tip, C;
+  if (t < 40) { const u = easeIO(t / 26), q = t > 24 ? Math.sin(t / 2.5) * 4 : 0; tip = { x: lerp(A.x + 60, hi.x, u) + q, y: lerp(A.y + 20, hi.y, u) - q }; C = { x: A.x + 90, y: lerp(A.y, A.y - 120, u) }; }
+  else if (t < 66) { const u = (t - 40) / 26; tip = { x: (a.sx || A.x) - cam, y: lerp(hi.y, 186, Math.min(1, u * 3)) }; C = { x: lerp(A.x + 90, (A.x + tip.x) / 2, u), y: lerp(A.y - 120, 206, Math.min(1, u * 2)) }; }
+  else { const u = easeIO((t - 66) / 10); tip = { x: lerp(-120, A.x + 60, u), y: lerp(186, A.y + 20, u) }; C = { x: lerp(W / 2, A.x + 90, u), y: 206 }; }
+  const pts = [];
+  for (let i = 0; i <= 32; i++) { const u = i / 32, v = 1 - u; pts.push({ x: v * v * A.x + 2 * v * u * C.x + u * u * tip.x, y: v * v * A.y + 2 * v * u * C.y + u * u * tip.y, r: lerp(36, 7, u) }); }
+  return pts;
 }
 function drawKaijuWarn(k) {
   const a = k.cur, cam = st.camX; if (!a) return;
   ctx.fillStyle = frame % 6 < 3 ? 'rgba(255,0,0,.35)' : 'rgba(255,255,0,.25)';
   if (a.id === 'breath' && !a.high && a.t < (k.rage ? 60 : 80)) ctx.fillRect(0, Math.round(a.ty - 13), Math.round(k.x - 70 - cam), 26);
-  if (a.id === 'tail' && a.t < 40) ctx.fillRect(0, LANE_TOP - 4, W, LANE_BOT - LANE_TOP + 8);
+  if (a.id === 'tail' && a.t < 40) { ctx.fillRect(0, LANE_TOP - 4, W, LANE_BOT - LANE_TOP + 8); for (let i = 0; i < 4; i++) text('◀', W - 60 - ((frame * 3 + i * 80) % (W - 60)), LANE_TOP + 20, 14, 'r'); }
   if (a.id === 'stomp' && a.t < 56) { const r = 30 + a.t * 0.5; ctx.beginPath(); ctx.ellipse(Math.round(a.tx - cam), Math.round((LANE_TOP + LANE_BOT) / 2), r, r * 0.45, 0, 0, Math.PI * 2); ctx.fill(); }
   if (a.id === 'bite' && a.t < 46) { ctx.beginPath(); ctx.ellipse(Math.round(a.tx - cam), Math.round(a.ty), 46, 18, 0, 0, Math.PI * 2); ctx.fill(); }
 }
@@ -2302,10 +2302,63 @@ function startKaijuAir() {
 function makeAirCity() { const a = []; for (let x = -10; x < W + 40; x += Math.round(rand(16, 30))) a.push({ x, w: Math.round(rand(14, 26)), h: Math.round(rand(14, 46)), burn: 0 }); return a; }
 // 元の絵の座標 → 画面の座標
 const kaPt = (k, x, y) => ({ x: k.ax + x * KA, y: k.ay + y * KA });
-const kaMouth = (k) => kaPt(k, 20, 56);
+// ---- 空中戦の怪獣の骨組み：体・頭・腕・尻尾を別々に動かして、技ごとに予備動作から見せる ----
+const KA_HIP = [110, 190], KA_NECK = [80, 64], KA_SHOULDER = [74, 100], KA_MOUTH = [18, 60], KA_CLAW = [-44, 108];
+const mMul = (A, B) => [A[0] * B[0] + A[2] * B[1], A[1] * B[0] + A[3] * B[1], A[0] * B[2] + A[2] * B[3], A[1] * B[2] + A[3] * B[3], A[0] * B[4] + A[2] * B[5] + A[4], A[1] * B[4] + A[3] * B[5] + A[5]];
+const mT = (x, y) => [1, 0, 0, 1, x, y], mR = (r) => [Math.cos(r), Math.sin(r), -Math.sin(r), Math.cos(r), 0, 0], mS = (v) => [v, 0, 0, v, 0, 0];
+const mAp = (M, x, y) => ({ x: M[0] * x + M[2] * y + M[4], y: M[1] * x + M[3] * y + M[5] });
+const easeIO = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+const lerp = (a, b, u) => a + (b - a) * u;
+const BREATH_CH = (k) => (k.rage ? 60 : 80);
+// 技ごとの姿勢（lean：上体の反り＋/前のめり−、head：頭の上向き＋、arm：腕の振り上げ＋）
+function kaPose(k) {
+  const a = k.cur, t = a ? a.t : 0, br = Math.sin(k.t / 28);
+  const P = { lean: br * 0.012, head: br * 0.025, hx: 0, hy: br * 1.2, open: false, arm: 0.28 + br * 0.05, glow: null, shakeX: 0 };
+  if (!a || k.intro) return P;
+  if (a.id === 'breath') {
+    const CH = BREATH_CH(k);
+    if (t < CH) { const u = easeIO(t / 30); P.head = 0.32 * u; P.hx = 8 * u; P.hy = -10 * u; P.lean = 0.06 * u; P.open = t > 18; P.glow = t / CH; P.arm = 0.28 - 0.25 * u; P.shakeX = t > CH - 16 ? Math.sin(t * 2) * 1 : 0; }
+    else if (t < CH + 50) { P.head = -0.1 + Math.sin(t * 1.7) * 0.012; P.hx = -8; P.hy = 4; P.open = true; P.lean = -0.06; P.glow = 1; P.shakeX = Math.sin(t * 2) * 1.5; }
+    else { const u = easeIO((t - CH - 50) / 12); P.head = lerp(-0.1, 0, u); P.hx = lerp(-8, 0, u); P.hy = lerp(4, 0, u); P.open = u < 0.5; P.lean = lerp(-0.06, 0, u); }
+  } else if (a.id === 'spines') {
+    const u = easeIO(t / 22) * (1 - easeIO((t - 104) / 10)); P.lean = -0.08 * u; P.head = -0.14 * u; P.hy = 4 * u; P.glow = (t % 36) / 36; P.spines = true;
+  } else if (a.id === 'claw') {
+    if (t < 36) { const u = easeIO(t / 32); P.arm = lerp(0.28, 2.7, u); P.lean = 0.06 * u; P.head = 0.08 * u; }
+    else if (t < 46) { const u = easeIO((t - 36) / 9); P.arm = lerp(2.7, -0.2, u); P.lean = lerp(0.06, -0.12, u); P.head = -0.1; P.open = true; P.swing = true; }
+    else { const u = easeIO((t - 46) / 24); P.arm = lerp(-0.2, 0.28, u); P.lean = lerp(-0.12, 0, u); }
+  } else if (a.id === 'tail') {
+    const u = easeIO(t / 30) * (1 - easeIO((t - 76) / 14)); P.lean = 0.05 * u; P.head = 0.1 * u; P.hx = -4 * u; P.arm = 0.6 * u + 0.28;
+  } else if (a.id === 'roar') {
+    const u = easeIO(t / 16) * (1 - easeIO((t - 54) / 16)); P.head = 0.45 * u; P.hx = 6 * u; P.hy = -12 * u; P.open = u > 0.3; P.lean = 0.08 * u; P.arm = 0.28 + 0.9 * u; P.shakeX = u > 0.8 ? Math.sin(t * 3) * 2.5 : 0;
+  }
+  return P;
+}
+function kaXf(k, P) {
+  P = P || kaPose(k);
+  const base = mMul(mT(k.ax + P.shakeX, k.ay), mS(KA));
+  const body = mMul(base, mMul(mT(KA_HIP[0], KA_HIP[1]), mMul(mR(P.lean), mT(-KA_HIP[0], -KA_HIP[1]))));
+  const head = mMul(body, mMul(mT(KA_NECK[0] + P.hx, KA_NECK[1] + P.hy), mMul(mR(P.head), mT(-KA_NECK[0], -KA_NECK[1]))));
+  const arm = mMul(body, mMul(mT(KA_SHOULDER[0], KA_SHOULDER[1]), mR(P.arm)));
+  return { body, head, arm, P };
+}
+const kaMouth = (k) => mAp(kaXf(k).head, KA_MOUTH[0], KA_MOUTH[1]);
+// 背びれ（i=0 が頭側）の位置
+const kaPlate = (i) => [92 + i * 8 + (i > 5 ? (i - 5) * 4 : 0) + 3, 30 + i * 13 - 2];
+// 尻尾（画面の右下から出てきて、下半分をなぎ払う）。点の列 {x, y, r}
+function kaTail(k) {
+  const a = k.cur; if (!a || a.id !== 'tail') return null;
+  const t = a.t, A = { x: W + 40, y: H + 60 };
+  let tip, C;
+  if (t < 50) { const u = easeIO(t / 28), q = Math.sin(t / 3) * (t > 28 ? 3 : 0); tip = { x: lerp(W + 80, W - 70, u) + q, y: lerp(H + 90, 92, u) - q }; C = { x: W + 30, y: lerp(H + 60, 170, u) }; }
+  else if (t < 76) { const u = easeIO((t - 50) / 26); tip = { x: lerp(W - 70, -110, u), y: lerp(92, 192, Math.min(1, u * 2.5)) }; C = { x: lerp(W + 10, W * 0.45, u), y: lerp(170, 214, u) }; }
+  else { const u = easeIO((t - 76) / 16); tip = { x: lerp(-110, W + 80, u), y: lerp(192, H + 90, u) }; C = { x: lerp(W * 0.45, W + 30, u), y: 214 }; }
+  const pts = [];
+  for (let i = 0; i <= 30; i++) { const u = i / 30, v = 1 - u; pts.push({ x: v * v * A.x + 2 * v * u * C.x + u * u * tip.x, y: v * v * A.y + 2 * v * u * C.y + u * u * tip.y, r: lerp(30, 5, u) }); }
+  return pts;
+}
 function kaRegions(k) {
-  const h0 = kaPt(k, 14, 20), h1 = kaPt(k, 92, 64), b0 = kaPt(k, 66, 62), b1 = kaPt(k, 152, 200);
-  return { head: { x: h0.x, y: h0.y, w: h1.x - h0.x, h: h1.y - h0.y }, body: { x: b0.x, y: b0.y, w: b1.x - b0.x, h: b1.y - b0.y } };
+  const X = kaXf(k), bb = (M, x0, y0, x1, y1) => { const c = [mAp(M, x0, y0), mAp(M, x1, y0), mAp(M, x0, y1), mAp(M, x1, y1)]; const xs = c.map((q) => q.x), ys = c.map((q) => q.y); return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; };
+  return { head: bb(X.head, 14, 22, 88, 66), body: bb(X.body, 70, 66, 150, 200) };
 }
 const clawBox = (k) => ({ x: k.ax - 90, y: k.ay + 100, w: 180, h: 130 });
 function endAtkAir(k, cd) { k.cur = null; k.weak = false; k.cd = Math.max(30, Math.round(cd * (k.rage ? 0.6 : 1) / Math.min(1.6, diff()))); }
@@ -2336,7 +2389,8 @@ function updateKaijuAir() {
     const a = k.cur; a.t++;
     if (a.id === 'breath') {
       // 口に光が集まる（この間、頭は弱点） → 狙った線に沿って熱線。怒ると線が追いかけてくる
-      const CH = k.rage ? 54 : 74, FIRE = 50, m = kaMouth(k);
+      const CH = BREATH_CH(k), FIRE = 50, m = kaMouth(k);
+      if (a.t < CH && a.t % 3 === 0) { const an = Math.random() * 6.3, r = rand(40, 70); particles.push({ x: m.x + Math.cos(an) * r, y: m.y + Math.sin(an) * r, vx: -Math.cos(an) * r / 14, vy: -Math.sin(an) * r / 14, life: 14, col: pick(['C', 'w', 'c']), world: true }); }
       k.weak = a.t < CH;
       const pc = spaceCenter(p), want = Math.atan2(pc.y - m.y, pc.x - m.x);
       if (a.t < CH - 14 || a.aim === undefined) a.aim = want;
@@ -2353,7 +2407,8 @@ function updateKaijuAir() {
       // 背びれが光って、光の弾をばらまく
       if (a.t >= 36 && a.t < 104 && a.t % (k.rage ? 10 : 14) === 0) {
         // 自分のほうへ扇形に飛んでくる（すき間を抜ける）
-        const o = kaPt(k, 120, 40 + Math.random() * 80), pc = spaceCenter(p), base = Math.atan2(pc.y - o.y, pc.x - o.x) + rand(-0.12, 0.12);
+        const pl = kaPlate(Math.floor(rand(1, 8))), o = mAp(kaXf(k).body, pl[0], pl[1]), pc = spaceCenter(p), base = Math.atan2(pc.y - o.y, pc.x - o.x) + rand(-0.12, 0.12);
+        for (let j = 0; j < 8; j++) particles.push({ x: o.x, y: o.y, vx: rand(-2, 2), vy: rand(-2, 2), life: 10, col: 'C', world: true });
         const n = k.rage ? 7 : 5;
         for (let i = 0; i < n; i++) { const ang = base + (i - (n - 1) / 2) * 0.2; st.ebul.push({ x: o.x, y: o.y, vx: Math.cos(ang) * 2.4, vy: Math.sin(ang) * 2.4 }); }
         SE.tick();
@@ -2361,12 +2416,22 @@ function updateKaijuAir() {
       if (a.t > 112) endAtkAir(k, 60);
     } else if (a.id === 'claw') {
       // 巨大な腕のなぎ払い（近くにいると当たる）
-      if (a.t === 40) { SE.bigHit(); shake = 12; if (overlapBox(spaceBox(p), clawBox(k))) spaceHurt(2); }
-      if (a.t > 60) endAtkAir(k, 50);
+      // 振り上げて（予備動作）→ 弧を描いて振り下ろす。爪と腕の通り道に当たり判定
+      if (a.t === 36) { SE.bigHit(); shake = 10; }
+      if (a.t >= 36 && a.t < 46 && !a.hit) {
+        const X = kaXf(k), pc = spaceCenter(p);
+        for (const [lx, ly, r] of [[KA_CLAW[0], KA_CLAW[1], 26], [-26, 80, 22], [-10, 50, 20]]) { const q = mAp(X.arm, lx, ly); if (Math.hypot(q.x - pc.x, q.y - pc.y) < r) { a.hit = true; spaceHurt(2); break; } }
+      }
+      if (a.t > 70) endAtkAir(k, 50);
     } else if (a.id === 'tail') {
       // 画面の下半分を、尻尾が右から左へなぎ払う
-      if (a.t >= 50 && a.t < 76) { a.sx = W + 40 - (a.t - 50) / 26 * (W + 160); const pb = spaceBox(p); if (pb.y + pb.h > 160 && pb.x + pb.w > a.sx) spaceHurt(2); for (const b of st.city) if (!b.burn && Math.abs(b.x - a.sx) < 20) b.burn = 1; }
-      if (a.t > 84) endAtkAir(k, 60);
+      if (a.t === 50) { SE.roar(); shake = 14; }
+      if (a.t >= 50 && a.t < 76) {
+        const pts = kaTail(k), pc = spaceCenter(p);
+        if (!a.hit && pts.some((q) => Math.hypot(q.x - pc.x, q.y - pc.y) < q.r + 10)) { a.hit = true; spaceHurt(2); }
+        const tip = pts[pts.length - 1]; for (const b of st.city) if (!b.burn && Math.abs(b.x - tip.x) < 24) { b.burn = 1; shake = Math.max(shake, 4); }
+      }
+      if (a.t > 92) endAtkAir(k, 60);
     } else if (a.id === 'roar') {
       // 咆哮：衝撃で押し戻され、手下のUFOが来る
       if (a.t === 20) { SE.roar(); shake = 26; p.x = Math.max(70, p.x - 40); spawnSpace('ufo'); spawnSpace('ufo'); if (k.rage) spawnSpace('sniper'); }
@@ -2413,24 +2478,49 @@ function renderKaijuAir() {
     else { if (b.burn < 400) b.burn++; ctx.fillStyle = frame % 6 < 3 ? P.o : P.y; ctx.fillRect(b.x + 2, H - b.h - 6 + (frame % 4), b.w - 4, 6); }
   }
   if (!k) return;
-  const a = k.cur;
-  const glow = (a && a.id === 'breath' && a.t < (k.rage ? 54 : 74)) || (a && a.id === 'spines' && a.t < 100);
-  if (a && a.id === 'claw' && a.t < 40) { const b = clawBox(k); ctx.fillStyle = frame % 6 < 3 ? 'rgba(255,0,0,.3)' : 'rgba(255,255,0,.2)'; ctx.fillRect(b.x, b.y, b.w, b.h); }
-  if (a && a.id === 'tail' && a.t < 50) { ctx.fillStyle = frame % 6 < 3 ? 'rgba(255,0,0,.3)' : 'rgba(255,255,0,.2)'; ctx.fillRect(0, 150, W, H - 150); }
+  const a = k.cur, X = kaXf(k), KP = X.P;
+  // 予告：腕の通り道（振り上げている間）・尻尾が来る範囲
+  if (a && a.id === 'claw' && a.t >= 6 && a.t < 36) {
+    const Ps = { ...KP, lean: -0.12 }, sw = [];
+    for (let i = 0; i <= 14; i++) { const ang = lerp(2.7, -0.2, i / 14); const M = kaXf(k, { ...Ps, arm: ang }).arm; sw.push(mAp(M, KA_CLAW[0], KA_CLAW[1])); }
+    const sh = mAp(X.body, KA_SHOULDER[0], KA_SHOULDER[1]);
+    ctx.fillStyle = frame % 8 < 4 ? 'rgba(255,40,40,.28)' : 'rgba(255,200,0,.18)'; ctx.beginPath(); ctx.moveTo(sh.x, sh.y); for (const q of sw) ctx.lineTo(q.x, q.y); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,80,60,.9)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.beginPath(); sw.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (a && a.id === 'tail' && a.t < 50 && a.t > 8) {
+    ctx.fillStyle = frame % 8 < 4 ? 'rgba(255,40,40,.26)' : 'rgba(255,200,0,.16)'; ctx.fillRect(0, 158, W, H - 158);
+    for (let i = 0; i < 5; i++) text('◀', W - 40 - ((frame * 3 + i * 60) % (W - 40)), 190, 14, 'r');
+  }
+  const tail = kaTail(k);
+  if (tail && a.t < 50) drawKaTail(tail); // 振りかぶっている尻尾は体の後ろ
   if (!(k.hp <= 0 && frame % 4 < 2)) {
-    if (k.flash > 2) ctx.globalAlpha = 0.75; // 当たったときは一瞬だけ薄く（点滅させると巨体が消えて見えるので）
-    ctx.drawImage((glow && frame % 8 < 5 ? kaijuGlow : kaijuSpr).img, Math.round(k.ax), Math.round(k.ay), Math.round(KW * KA), Math.round(KH * KA));
+    const put = (M, spr, x, y) => { ctx.save(); ctx.transform(...M); ctx.drawImage(spr.img, x, y); ctx.restore(); };
+    put(X.body, kaijuBodyNA, 0, 0);
+    // 背びれが光る（熱線は尻尾側から頭へ、光の弾は波のように）
+    if (KP.glow !== null) for (let i = 0; i < 9; i++) {
+      const pos = (8 - i) / 8, on = KP.spines ? Math.abs(pos - KP.glow) < 0.22 : pos <= KP.glow * 1.15;
+      if (!on) continue;
+      const q = mAp(X.body, ...kaPlate(i));
+      ctx.fillStyle = 'rgba(150,235,255,.55)'; ctx.beginPath(); ctx.arc(q.x, q.y, 11, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(q.x, q.y, 5, 0, 7); ctx.fill();
+    }
+    // 振り下ろしの残像
+    if (KP.swing) for (const back of [0.5, 1.0]) { ctx.globalAlpha = 0.25 / back; put(kaXf(k, { ...KP, arm: Math.min(2.7, KP.arm + back) }).arm, kaijuArm, -KARM.ox, -KARM.oy); ctx.globalAlpha = 1; }
+    put(X.arm, kaijuArm, -KARM.ox, -KARM.oy);
+    put(X.head, KP.open ? kaijuHeadOpen : kaijuHead, KHEAD.x, KHEAD.y);
+    if (a && a.id === 'breath' && a.t < BREATH_CH(k)) { const m = kaMouth(k); ctx.fillStyle = 'rgba(160,230,255,.9)'; ctx.beginPath(); ctx.arc(m.x, m.y, 3 + a.t / 7, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(m.x, m.y, 2 + a.t / 14, 0, 7); ctx.fill(); }
     ctx.globalAlpha = 1;
   }
   // 熱線の狙いと発射
   if (a && a.id === 'breath') {
-    const CH = k.rage ? 54 : 74, m = kaMouth(k), dx = Math.cos(a.aim || Math.PI), dy = Math.sin(a.aim || 0);
+    const CH = BREATH_CH(k), m = kaMouth(k), dx = Math.cos(a.aim || Math.PI), dy = Math.sin(a.aim || 0);
     if (a.t < CH) {
-      ctx.strokeStyle = frame % 6 < 3 ? 'rgba(255,40,40,.75)' : 'rgba(255,230,0,.55)'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = frame % 6 < 3 ? 'rgba(255,40,40,.75)' : 'rgba(255,230,0,.55)'; ctx.lineWidth = a.t > CH - 18 ? 4 : 2; ctx.setLineDash([6, 4]);
       ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(m.x + dx * 700, m.y + dy * 700); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = 'rgba(160,230,255,.9)'; ctx.beginPath(); ctx.arc(m.x, m.y, 3 + a.t / 8, 0, Math.PI * 2); ctx.fill();
     } else if (a.t < CH + 50) {
-      for (const [w, col] of [[30, 'rgba(120,220,255,.45)'], [14, 'rgba(255,255,255,.95)']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(m.x + dx * 700, m.y + dy * 700); ctx.stroke(); }
+      const wob = Math.sin(a.t * 1.3) * 4;
+      for (const [w, col] of [[34 + wob, 'rgba(120,220,255,.4)'], [20 + wob / 2, 'rgba(190,245,255,.75)'], [9, 'rgba(255,255,255,.98)']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(m.x + dx * 700, m.y + dy * 700); ctx.stroke(); }
+      ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(m.x, m.y, 14 + wob, 0, 7); ctx.fill();
     }
   }
   if (k.weak && frame % 12 < 7) { const m = kaMouth(k); text('弱点！', Math.round(m.x + 20), Math.round(Math.max(14, m.y - 34)), 11, 'y'); }
@@ -2438,20 +2528,21 @@ function renderKaijuAir() {
 function renderKaijuAirFront() {
   const k = st.kaiju; if (!k) return; const a = k.cur;
   const [c1, c2] = KAIJU_COLS[run.kaiju.d.col];
-  if (a && a.id === 'claw' && a.t >= 36 && a.t < 50) { // 爪の斬撃
-    const b = clawBox(k), u = (a.t - 36) / 14;
-    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 5;
-    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(b.x + b.w - u * b.w, b.y + 10 + i * 26); ctx.lineTo(b.x + b.w - u * b.w - 60, b.y + 40 + i * 26); ctx.stroke(); }
+  if (a && a.id === 'claw' && a.t >= 38 && a.t < 50) { // 爪の軌跡
+    ctx.strokeStyle = 'rgba(255,255,255,' + (1 - (a.t - 38) / 12).toFixed(2) + ')'; ctx.lineWidth = 4;
+    for (let j = 0; j < 3; j++) { ctx.beginPath(); for (let i = 0; i <= 10; i++) { const ang = lerp(2.4, kaPose(k).arm, i / 10); const q = mAp(kaXf(k, { ...kaPose(k), arm: ang }).arm, KA_CLAW[0] + j * 6, KA_CLAW[1] - j * 8); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); } ctx.stroke(); }
   }
-  if (a && a.id === 'tail' && a.sx !== undefined && a.t < 76) {
-    const x = Math.round(a.sx);
-    ctx.fillStyle = P[c1]; ctx.fillRect(x, 158, W + 200, 60); ctx.fillStyle = P[c2]; ctx.fillRect(x, 200, W + 200, 16);
-    ctx.beginPath(); ctx.fillStyle = P[c1]; ctx.moveTo(x - 30, 186); ctx.lineTo(x, 158); ctx.lineTo(x, 216); ctx.fill();
-    for (let i = 30; i < W + 200; i += 30) { ctx.fillStyle = P.E; ctx.fillRect(x + i, 148, 12, 10); }
-  }
+  const tail = kaTail(k);
+  if (tail && a.t >= 50) { drawKaTail(tail); if (a.t < 76) { const tip = tail[tail.length - 1]; for (let i = 0; i < 3; i++) particles.push({ x: tip.x + rand(-8, 8), y: tip.y + rand(-4, 10), vx: rand(1, 3), vy: rand(-2, 0), life: 18, col: pick(['e', 'E', 'o']), world: true }); } }
   if (a && a.id === 'roar' && a.t < 50) { const m = kaMouth(k); ctx.strokeStyle = 'rgba(255,255,255,' + (1 - a.t / 50).toFixed(2) + ')'; ctx.lineWidth = 3; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(m.x, m.y, a.t * 4 + i * 18, 0, Math.PI * 2); ctx.stroke(); } }
 }
 
+function drawKaTail(pts) {
+  const [c1, c2, pc] = KAIJU_COLS[run.kaiju.d.col];
+  for (let i = 0; i < pts.length; i++) { const q = pts[i]; ctx.fillStyle = P[c1]; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.fill(); }
+  for (let i = 0; i < pts.length; i++) { const q = pts[i]; ctx.fillStyle = P[c2]; ctx.beginPath(); ctx.arc(q.x, q.y + q.r * 0.45, q.r * 0.45, 0, 7); ctx.fill(); }
+  for (let i = 1; i < pts.length - 2; i += 3) { const q = pts[i], n = pts[i + 1], dx = n.x - q.x, dy = n.y - q.y, l = Math.hypot(dx, dy) || 1, ox = dy / l, oy = -dx / l; ctx.fillStyle = P[pc === 'w' ? 'E' : pc]; ctx.beginPath(); ctx.moveTo(q.x + ox * q.r * 0.7 - dx * 0.3, q.y + oy * q.r * 0.7 - dy * 0.3); ctx.lineTo(q.x + ox * (q.r + 10), q.y + oy * (q.r + 10)); ctx.lineTo(q.x + ox * q.r * 0.7 + dx * 0.6, q.y + oy * q.r * 0.7 + dy * 0.6); ctx.fill(); }
+}
 // =====================================================================
 // 援護：助けた人が、怪獣戦の途中で何度も駆けつけて、攻撃や支援をしてくれる
 // =====================================================================
@@ -2462,11 +2553,11 @@ const SUPPORT = {
 };
 // 仲間：一度駆けつけた人は、その後の怪獣戦（再挑戦も）でずっと一緒に戦う
 const SUPPORT_CYCLE = { jk: [330, 900], jiisan: [420, 840], drunk: [270, 960] }; // [攻撃の間隔, 支援の間隔]（フレーム）
-function newSupport() { return { members: run.joined.map((id, i) => ({ id, t: 0, at: 120 + i * 70, bt: 400 + i * 150 })) }; }
+function newSupport() { return { members: run.joined.map((id, i) => ({ id, t: 240, at: 120 + i * 70, bt: 400 + i * 150 })) }; }
 function supportArrive(id) {
   if (!run.joined.includes(id)) run.joined.push(id);
   const S = st.support; if (!S || S.members.some((m) => m.id === id)) return;
-  S.members.push({ id, t: 0, at: 50 + S.members.length * 40, bt: 160 + S.members.length * 90 });
+  S.members.push({ id, t: 0, at: (id === 'jk' ? 210 : 80) + S.members.length * 40, bt: 180 + S.members.length * 90 });
 }
 function updateSupport() {
   const S = st.support; if (!S) return;
@@ -2503,24 +2594,60 @@ function supportBuff(a) {
 function drawSupport() {
   const S = st.support; if (!S) return;
   S.members.forEach((a, i) => {
-    const pos = supportPos(a, i), who = HELP_EVENTS.find((e) => e.id === a.id).who, spr = SPR['p_' + who + '_0'];
-    const x = Math.round(pos.x), y = Math.round(pos.y);
-    if (a.id === 'jiisan' && st.space) { // ヘリに乗って
-      ctx.fillStyle = P.d; ctx.fillRect(x - 6, y + 4, 44, 20); ctx.fillStyle = P.C; ctx.fillRect(x + 22, y + 7, 12, 9); ctx.fillStyle = P.d; ctx.fillRect(x - 26, y + 10, 22, 4);
-      ctx.fillStyle = frame % 4 < 2 ? P.E : P.w; ctx.fillRect(x - 14, y, 64, 2); ctx.fillStyle = P.d; ctx.fillRect(x + 14, y + 1, 3, 4); ctx.fillRect(x, y + 24, 30, 2);
-      ctx.drawImage(spr.flip, x + 22, y + 6, 12, 10);
-    } else if (a.id === 'drunk' && st.space) { // 紙飛行機に乗って
-      ctx.fillStyle = P.w; ctx.beginPath(); ctx.moveTo(x - 10, y + 34); ctx.lineTo(x + 44, y + 40); ctx.lineTo(x - 4, y + 48); ctx.fill();
-      ctx.drawImage(spr.flip, x + 2, y - 8, Math.round(spr.w * 0.36), Math.round(spr.h * 0.36));
-    } else {
-      ctx.drawImage(spr.flip, x, y - (st.space ? 0 : 50), Math.round(spr.w * 0.45), Math.round(spr.h * 0.45));
-      if (a.id === 'jk' && frame % 4 < 2) { ctx.fillStyle = P.y; ctx.fillRect(x + rand(0, 20), y + rand(0, 50) - (st.space ? 0 : 50), 3, 3); }
+    const pos = supportPos(a, i), x = Math.round(pos.x), y = Math.round(pos.y);
+    const air = !!st.space, gy = air ? y + 50 : y + 10; // 足もとの高さ
+    let spr, sx = x + 20, sy = y + 20;
+    if (a.id === 'jk') {
+      // 女子高生として駆けつけ → 光の輪の上でくるくる回って変身 → ほうきで飛ぶ魔法少女
+      const T1 = 50, T2 = 190;
+      if (a.t < T2) {
+        const k = a.t - T1, fy = gy - (air ? 0 : 0);
+        let sp, flip = false;
+        if (a.t < T1) sp = air ? SPR.ch['jk:cheer'] : SPR.ch['jk:run' + (Math.floor(a.t / 5) % 4)];
+        else if (k < 100) { sp = SPR.ch['jk:spin']; flip = Math.floor(k / Math.max(2, 7 - k / 18)) % 2 === 1; }
+        else sp = SPR.ch['magic:cheer'];
+        if (a.t >= T1) { // 足もとの魔法陣と、立ちのぼる光
+          ctx.strokeStyle = frame % 6 < 3 ? '#d8a8ff' : '#fff0a0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x + 10, fy + 1, 22, 6, 0, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.ellipse(x + 10, fy + 1, 14, 4, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = 'rgba(220,170,255,' + Math.min(0.35, k / 200).toFixed(2) + ')'; ctx.fillRect(x - 8, fy - 80, 36, 81);
+          for (let j = 0; j < 12; j++) { const an = (a.t * 0.18 + j * 0.52), r = Math.max(6, 26 - k * 0.18); ctx.fillStyle = j % 2 ? '#d8a8ff' : '#fff0a0'; ctx.fillRect(Math.round(x + 10 + Math.cos(an) * r), Math.round(fy - 34 + Math.sin(an * 1.3) * 30), 2, 2); }
+        }
+        drawImg(sp, x + 10 - sp.w / 2, fy - sp.h + 1, flip);
+        if (k >= 94 && k < 108) { ctx.fillStyle = 'rgba(255,240,255,' + (1 - Math.abs(k - 100) / 8).toFixed(2) + ')'; ctx.fillRect(0, 0, W, H); }
+        if (k === 100) { SE.success(); shake = 8; }
+        if (k > 100) text('変身！', x + 14, fy - 76, 12, 'p');
+      } else {
+        const spr = SPR.ch['magic:' + (a.fx > 0 ? 'broomCast' : 'broom')];
+        const bob = Math.round(Math.sin(a.t / 12) * 3);
+        const bx = x + 10 - spr.w / 2, by = (air ? y + 6 : y - 52) + bob;
+        if (frame % 3 === 0) particles.push({ x: bx + 4 + (st.space ? 0 : st.camX), y: by + 42, vx: -1.2, vy: rand(-0.3, 0.3), life: 18, col: frame % 2 ? 'V' : 'y', world: !st.space });
+        drawImg(spr, bx, by); sx = bx + spr.w - 4; sy = by + 26;
+      }
+    } else if (a.id === 'drunk') {
+      // あの酔っぱらい → サングラスをかけて「防衛省の者でね」
+      const agent = a.t > 70;
+      if (air) {
+        ctx.fillStyle = P.w; ctx.beginPath(); ctx.moveTo(x - 14, y + 40); ctx.lineTo(x + 46, y + 45); ctx.lineTo(x - 6, y + 54); ctx.fill();
+        ctx.fillStyle = '#c8c4bc'; ctx.beginPath(); ctx.moveTo(x - 6, y + 54); ctx.lineTo(x + 46, y + 45); ctx.lineTo(x + 4, y + 50); ctx.fill();
+        const sp = agent ? SPR.ch['drunk_agent:sit'] : SPR.ch['drunk:stand'];
+        drawImg(sp, x + 14 - sp.w / 2, (agent ? y + 46 : y + 44) - sp.h + (agent ? 8 : 0));
+        sx = x + 26; sy = y + 26;
+      } else {
+        const sp = agent ? SPR.ch['drunk_agent:' + (a.fx > 0 ? 'toss' : 'stand')] : SPR.ch['drunk:' + (a.t < 40 ? 'walk' + (Math.floor(a.t / 7) % 4) : 'drunk' + (Math.floor(a.t / 20) % 2))];
+        drawImg(sp, x + 10 - sp.w / 2, gy - sp.h + 1); sx = x + 18; sy = gy - 44;
+      }
+      if (a.t > 60 && a.t < 74 && frame % 2) text('キラッ', x + 18, (air ? y + 14 : gy - 60), 8, 'w');
+    } else if (a.id === 'jiisan') {
+      if (air) { // ヘリに乗って
+        ctx.fillStyle = P.d; ctx.fillRect(x - 6, y + 4, 44, 20); ctx.fillStyle = P.C; ctx.fillRect(x + 22, y + 7, 12, 11); ctx.fillStyle = P.d; ctx.fillRect(x - 26, y + 10, 22, 4);
+        ctx.fillStyle = frame % 4 < 2 ? P.E : P.w; ctx.fillRect(x - 14, y, 64, 2); ctx.fillStyle = P.d; ctx.fillRect(x + 14, y + 1, 3, 4); ctx.fillRect(x, y + 24, 30, 2);
+        const sp = SPR.ch['jiisan:stand']; ctx.drawImage(sp.img, Math.round(sp.w / 2 - 7), 2, 13, 12, x + 22, y + 7, 13, 12);
+        sx = x + 36; sy = y + 18;
+      } else { const sp = SPR.ch['jiisan:' + (a.fx > 0 ? 'point' : a.t < 40 ? 'walk' + (Math.floor(a.t / 8) % 4) : 'stand')]; drawImg(sp, x + 10 - sp.w / 2, gy - sp.h + 1); sx = x + 24; sy = gy - 40; }
     }
-    if (a.t < 120 && a.t > 25) text(SUPPORT[a.id].name, x + 12, y - (st.space ? 6 : 58), 8, 'w');
+    if (a.t < 240 && a.t > 25) text(a.id === 'jk' && a.t < 150 ? 'あのときの女子高生' : a.id === 'drunk' && a.t < 70 ? 'あのときの酔っぱらい' : SUPPORT[a.id].name, x + 12, y - (st.space ? 6 : 58), 8, 'w');
     if (a.fx > 0 && a.tx !== undefined) {
       a.fx--;
-      const sx = x + 20, sy = y + (st.space ? 20 : -20);
-      if (a.id === 'jk') { ctx.strokeStyle = 'rgba(255,120,220,.85)'; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(a.tx, a.ty); ctx.stroke(); ctx.strokeStyle = P.w; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(a.tx, a.ty); ctx.stroke(); }
+      if (a.id === 'jk') { ctx.strokeStyle = 'rgba(170,90,240,.8)'; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(a.tx, a.ty); ctx.stroke(); ctx.strokeStyle = '#fff0a0'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(a.tx, a.ty); ctx.stroke(); }
       else for (let j = 0; j < 8; j++) { const u = Math.random(); ctx.fillStyle = a.id === 'drunk' ? P.w : P.o; ctx.fillRect(Math.round(sx + (a.tx - sx) * u), Math.round(sy + (a.ty - sy) * u + rand(-10, 10)), a.id === 'drunk' ? 6 : 4, a.id === 'drunk' ? 4 : 4); }
     }
   });
@@ -2641,7 +2768,7 @@ function drawStallMods(x, y, s, flip) {
     let X = rx; if (flip) X = 300 - rx - w;
     ctx.fillStyle = P[col] || col; ctx.fillRect(Math.round(x + X * s), Math.round(y + ry * s), Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s)));
   };
-  if (isBuilt('armor')) { R(4, 134, 292, 42, 'e'); for (let i = 14; i < 296; i += 24) { R(i, 138, 3, 3, 'E'); R(i, 168, 3, 3, 'E'); } R(4, 134, 292, 3, 'E'); }
+  if (isBuilt('armor')) { R(4, 154, 292, 22, 'e'); for (let i = 14; i < 296; i += 24) { R(i, 158, 3, 3, 'E'); R(i, 170, 3, 3, 'E'); } R(4, 154, 292, 3, 'E'); }
   if (isBuilt('tire')) for (const cx of [40, 262]) { R(cx - 15, 166, 30, 26, 'k'); R(cx - 12, 163, 24, 32, 'k'); R(cx - 6, 174, 12, 12, 'E'); R(cx - 2, 178, 4, 4, 'd'); }
   if (isBuilt('engine')) { R(-26, 132, 30, 34, 'd'); R(-22, 136, 22, 6, 'e'); R(-22, 146, 22, 6, 'e'); R(-34, 122, 8, 22, 'e'); R(-36, 118, 12, 5, 'k'); }
   if (isBuilt('missile')) for (const mx of [30, 220]) { R(mx, -14, 50, 12, 'E'); R(mx + 50, -12, 8, 8, 'r'); R(mx + 4, -12, 8, 8, 'd'); }
@@ -2663,7 +2790,7 @@ function renderShop() {
   const s = shop;
   ctx.drawImage(bgShop, 0, 0); if (W > 520) ctx.drawImage(bgShop, 520, 0);
   drawImg(SPR.stallBig.back, STALL_X, STALL_Y);
-  drawImg(SPR['ojiShop_' + s.ojiPose], 26, 46);
+  { const pz = s.ojiPose === 'idle' && Math.floor(frame / 30) % 2 ? 'idle2' : s.ojiPose; const b = SPR['ojiShop_' + pz] || SPR.ojiShop_idle; drawImg(b, 66 - b.w / 2, STALL_Y + 148 - 50 - 1); }
   renderPot();
   drawImg(SPR.stallBig.front, STALL_X, STALL_Y);
   if (run) drawStallMods(STALL_X, STALL_Y, 1, false);
@@ -2710,7 +2837,7 @@ function renderPot() {
   if (s.temp > 92) for (let i = 0; i < 4; i++) { ctx.fillStyle = P.w; ctx.fillRect(POT.x + ((frame * 7 + i * 37) % POT.w), POT.y + 7 + (frame + i) % 3, 3, 2); }
 }
 function renderFire() {
-  const s = shop, fx = STALL_X + 132, fy = STALL_Y + 140, fh = 22;
+  const s = shop, fx = STALL_X + 132, fy = STALL_Y + 158, fh = 13;
   const hgt = Math.round(fh * Math.min(1, s.temp / 100));
   for (let i = 0; i < 9; i++) {
     const h = Math.max(2, hgt - Math.abs(4 - i) * 2 + ((frame + i * 3) % 6 < 3 ? 2 : 0));
@@ -2718,7 +2845,7 @@ function renderFire() {
     if (s.heat > 0) { ctx.fillStyle = P.y; ctx.fillRect(fx + 6 + i * 7, fy + fh - Math.max(1, h - 5), 2, Math.max(1, h - 5)); }
   }
   if (phase !== 'shop') return;
-  const tx = STALL_X + 214, ty = STALL_Y + 144, tw = 70;
+  const tx = STALL_X + 214, ty = STALL_Y + 156, tw = 70;
   ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(tx - 2, ty - 2, tw + 4, 26);
   text('火：' + HEAT_NAMES[s.heat], tx + 2, ty + 5, 8, 'w', 'left');
   ctx.fillStyle = P.d; ctx.fillRect(tx, ty + 13, tw, 6);
@@ -2753,10 +2880,11 @@ function renderStreet() {
   const cam = Math.round(st.camX), bx = -(((cam % 640) + 640) % 640), z = st.zoom || 1;
   // 引きのカット（怪獣の全身を見せる）：地面の高さはそのままで、世界を縮めて描く
   if (z < 1) { ctx.fillStyle = P.C; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#585858'; ctx.fillRect(0, 196, W, H - 196); ctx.save(); ctx.translate(0, Math.round(200 * (1 - z))); ctx.scale(z, z); }
-  for (let x = bx; x < W / z + 1; x += 640) ctx.drawImage(bgStreet, x, 0);
+  if (st.city) ctx.drawImage(bgArea[st.area], -cam, 0);
+  else for (let x = bx; x < W / z + 1; x += 640) ctx.drawImage(bgStreet, x, 0);
   if (st.mod && st.mod.tint) { ctx.fillStyle = st.mod.tint; ctx.fillRect(0, 0, W, H); }
   if (st.shopMode) drawShopStall();
-  else if (!st.p.ps.cart) { // 置いてきた屋台
+  else if (!st.p.ps.cart && (!st.city || st.area === STALL_AREA)) { // 置いてきた屋台
     const sm = SPR.stallSmall;
     drawImg(sm.back, 30 - cam, LANE_TOP - sm.h + 4); drawImg(sm.front, 30 - cam, LANE_TOP - sm.h + 4);
     drawStallMods(30 - cam, LANE_TOP - sm.h + 4, 0.5, false);
@@ -2791,6 +2919,7 @@ function renderStreet() {
   drawSupport();
   for (const f of floaters) text(f.text, Math.round(Math.min(W - 40, Math.max(40, f.x))), Math.round(f.y), 10, f.col);
   if (st.goT > 0 && frame % 40 < 26) text('GO →', W - 60, 70, 18, 'y');
+  if (st.city) drawCityOverlay();
   if (st.inv) {
     ctx.drawImage(SPR.ufoBig.img, Math.round(W / 2 - 126), Math.round(st.inv.ufoY), 252, 126);
     if (st.inv.t > 170 && frame % 6 < 3) { ctx.fillStyle = 'rgba(184,248,24,.22)'; ctx.fillRect(W / 2 - 50, st.inv.ufoY + 120, 100, H - st.inv.ufoY - 120); }
@@ -2811,14 +2940,14 @@ function drawPlayer() {
       if (frame % 8 < 4) { ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(Math.round(sx + 20), Math.round(p.y - 6), 110, 2); }
     }
     drawImg(sm.back, sx, sy, flip);
-    drawImg(SPR['oji_' + (p.pose === 'fin' ? 'fin' : p.pose.startsWith('throw') ? p.pose : 'stand')], p.x - 16 - cam + (flip ? 14 : -14), sy + 22, flip);
+    drawOji(p.pose === 'fin' ? 'fin' : p.pose.startsWith('throw') ? p.pose : 'stand', p.x - cam + (flip ? 14 : -14), sy + 22, flip);
     drawImg(sm.front, sx, sy, flip);
     drawStallMods(sx, sy, 0.5, flip);
     if (p.dashT > 0) for (let i = 0; i < 3; i++) { ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillRect(Math.round(sx + (flip ? 150 : -20) + i * 6 * -p.face), Math.round(sy + 30 + i * 12), 18, 3); }
     if (p.pose === 'fin' && !p.ps.missile && !fly) ctx.drawImage(SPR.bigChikuwa.img, Math.round(p.x - 20 - cam), Math.round(sy - 14));
     return;
   }
-  drawImg(SPR['oji_' + p.pose], p.x - 16 - cam, p.y - 58 - p.z, p.face < 0);
+  { const s = SPR['oji_' + p.pose] || SPR.oji_stand; drawImg(s, p.x - s.w / 2 - cam, p.y - s.h + 1 - p.z, p.face < 0); }
   if (p.pose === 'fin' && !p.ps.missile) ctx.drawImage(SPR.bigChikuwa.img, Math.round(p.x - 20 - cam), Math.round(p.y - 76 - p.z));
 }
 function drawEnemy(e) {
@@ -2925,6 +3054,7 @@ function renderHUD() {
     text('具：' + INGR_NAME[wid], W - 70, 54, 9, 'w', 'center');
     if (st.finText > 0 && !(st.chargeText && st.chargeText.t > 0)) text((p.ps.missile && wid === 'chikuwa') ? 'おでんミサイル発射！' : COMBO_NAMES[wid][2] + '！', W / 2, 52, 15, 'o');
     drawChargeHUD(p);
+    if (st.city) drawCityHUD();
     const k = st.kaiju;
     if (k && k.hp > 0) {
       text(k.name, W / 2, 26, 10, 'r');
@@ -2962,7 +3092,7 @@ function resetInputs() { for (const k in input) input[k] = false; for (const b o
 
 function update() {
   frame++;
-  const shopState = phase === 'street' && st && st.shopMode && !st.inv ? (st.p.inStall ? 'in' : 'out') : '';
+  const shopState = phase === 'street' && st && st.shopMode && !st.inv ? (st.p.inStall ? 'in' : 'out') : (phase === 'street' && nearStall() ? 'out' : '');
   if (document.body.dataset.shop !== shopState) { document.body.dataset.shop = shopState; const ex = $('btnExit'); ex.textContent = shopState === 'out' ? '屋台に戻る' : '屋台を出る'; }
   // 怪獣の出現と時間切れのチェック（どの場面でも）
   if (run && !run.kaijuStarted && elapsed() >= run.kaijuAt && !dialog) triggerEmergency();
@@ -3013,7 +3143,7 @@ window.addEventListener('resize', fit);
 window.addEventListener('orientationchange', () => setTimeout(fit, 200));
 
 function init() {
-  buildSprites(); buildBackgrounds(); setupInput(); fit(); resetShop();
+  buildSprites(); buildBackgrounds(); buildCityBackgrounds(); setupInput(); fit(); resetShop();
   $('versionLabel').textContent = 'バージョン ' + VERSION;
   $('startBtn').onclick = startGame;
   for (const b of document.querySelectorAll('.preset')) b.onclick = () => { $('tMin').value = b.dataset.m; };
