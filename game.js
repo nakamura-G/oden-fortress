@@ -1,8 +1,8 @@
-// おでん要塞（仮） 試作その15
+// おでん要塞（仮） 試作その16
 // お昼：迷惑客をおでんで追い払いながら営業（さりげない人助け）→ 宇宙人襲来 → 生身のおじさんがベルトスクロールで戦う
 'use strict';
 
-const VERSION = 'proto-15.2';
+const VERSION = 'proto-16';
 let W = 400; const H = 216;
 
 // ---------- パレット ----------
@@ -1274,7 +1274,7 @@ function streetUpdate() {
   if (mx && p.atkT === 0 && p.dashT === 0) p.face = mx;
   if (!st.city) p.y = Math.max(LANE_TOP, Math.min(LANE_BOT, p.y));
   const half = ps.cart ? 50 : 14;
-  const minX = st.city ? half : (st.locked ? st.camLock : st.camX) + half, maxX = st.city ? ROW_W - half : (st.locked ? st.camLock : st.camX) + W - half;
+  const minX = st.city ? half : (st.locked ? st.camLock : st.camX) + half, maxX = st.city ? rowW(st.row) - half : (st.locked ? st.camLock : st.camX) + W - half;
   p.x = Math.max(minX, Math.min(maxX, p.x));
   if (st.shopMode) shopMove(p, mx, my);
   if (st.city) cityMove(p, mx, my, sp);
@@ -1323,7 +1323,7 @@ function streetUpdate() {
   if (st.shopMode) shopTick();
   if (st.city) cityUpdate();
 
-  if (st.city) st.camX += (Math.max(0, Math.min(ROW_W - W, p.x - W / 2)) - st.camX) * 0.15;
+  if (st.city) st.camX += (Math.max(0, Math.min(rowW(st.row) - W, p.x - W / 2)) - st.camX) * 0.15;
   else if (st.locked) st.camX += (st.camLock - st.camX) * 0.1;
   else if (!st.cleared) {
     st.camX += (Math.max(st.camX, p.x - W * 0.45) - st.camX) * 0.1;
@@ -1363,7 +1363,8 @@ function doAttack(step) {
   }
 }
 function targets() {
-  const list = st.enemies.filter((e) => e.state !== 'down' && e.state !== 'dead' && !e.dead && !e.gone);
+  const room = st.city ? st.p.room || null : null;
+  const list = st.enemies.filter((e) => e.state !== 'down' && e.state !== 'dead' && !e.dead && !e.gone && (!st.city || (e.room || null) === room));
   if (st.kaiju && st.kaiju.hp > 0) list.push(st.kaiju);
   return list;
 }
@@ -1402,6 +1403,7 @@ function updateShots() {
       }
     }
     if (st.shopMode && s.life > 0 && s.kind !== 'egg' && s.kind !== 'meteor' && custHitBy(s) && !s.pierce) s.life = 0;
+    if (st.city && s.life > 0 && schoolShotHit(s) && !s.pierce) s.life = 0; // 学校の机やピアノに当たる
     if (s.x < st.camX - 60 || s.x > st.camX + W + 60) s.life = 0;
   }
   st.shots = st.shots.filter((s) => s.life > 0);
@@ -1474,6 +1476,7 @@ function updateEnemies() {
     if (e.slow > 0) { e.slow--; spd *= 0.4; }
     if (e.kasu) { updateKasu(e); continue; }
     if (e.state === 'dead') continue;
+    if (st.city && (e.room || null) !== (st.p.room || null)) continue; // 別の部屋にいる宇宙人は、その部屋に入るまで待っている
     if (e.state === 'hurt') { e.x += e.vx; e.vx *= 0.8; if (e.t > 14) { e.state = 'walk'; e.cd = Math.max(e.cd, 20); } continue; }
     if (e.state === 'down') { e.x += e.vx; e.vx *= 0.9; if (e.t > (e.dead ? 30 : 50)) { if (e.dead) { e.state = 'dead'; e.t = 0; } else { e.state = 'walk'; e.cd = 40; } } continue; }
     if (e.type === 'gun' || e.btype === 'gunner') updateGunner(e, spd);
@@ -2995,6 +2998,7 @@ function renderStreet() {
   if (k) shadow(k.x - 4, k.y, 130);
   for (const it of list) it.draw();
   if (k && k.hp > 0) drawKaijuFront(k);
+  if (st.city && st.row === 0) drawSchoolFront();
   for (const q of particles) { ctx.fillStyle = P[q.col]; ctx.fillRect(Math.round(q.x - cam), Math.round(q.y), 3, 3); }
   if (z < 1) ctx.restore();
   if (k && k.hp > 0) drawKaijuMap(k);
@@ -3038,6 +3042,7 @@ function drawPlayer() {
 }
 function drawEnemy(e) {
   if (e.kasu) { drawKasu(e); return; }
+  if (st.city && (e.room || null) !== (st.p.room || null)) return;
   if (e.flash && frame % 2) return;
   if (e.state === 'dead' && frame % 4 < 2) return;
   const cam = st.camX;
@@ -3246,7 +3251,7 @@ window.addEventListener('resize', fit);
 window.addEventListener('orientationchange', () => setTimeout(fit, 200));
 
 function init() {
-  buildSprites(); buildBackgrounds(); buildCityBackgrounds(); setupInput(); fit(); resetShop();
+  buildSprites(); buildBackgrounds(); buildCityBackgrounds(); buildSchoolCanvases(); setupInput(); fit(); resetShop();
   $('versionLabel').textContent = 'バージョン ' + VERSION;
   $('startBtn').onclick = startGame;
   for (const b of document.querySelectorAll('.preset')) b.onclick = () => { $('tMin').value = b.dataset.m; };

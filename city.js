@@ -19,20 +19,12 @@ const STALL_AREA = 'shoten', STALL_CITY_X = 30;
 let bgArea = {};
 
 const crossX = (A) => A.cross || CROSS_X;
-const areaOfX = (row, x) => areaAt(Math.max(0, Math.min(3, Math.floor(x / AREA_W))), row);
-const gX = (A, lx) => A.col * AREA_W + lx; // エリアの中の位置 → 通りの位置
+const areaW = (A) => (A.id === 'gakko' ? SCHOOL.areaW : AREA_W);           // 学校のエリアだけ広い
+const areaX0 = (A) => CITY.filter((a) => a.row === A.row && a.col < A.col).reduce((t, a) => t + areaW(a), 0);
+const rowW = (row) => CITY.filter((a) => a.row === row).reduce((t, a) => t + areaW(a), 0);
+function areaOfX(row, x) { let t = 0; for (let c = 0; c < 4; c++) { const a = areaAt(c, row); t += areaW(a); if (x < t || c === 3) return a; } }
+const gX = (A, lx) => areaX0(A) + lx; // エリアの中の位置 → 通りの位置
 
-// ---------- 学校（断面図で中を歩ける） ----------
-const SCH = { x0: 380, x1: 900, door: 640, top: -74 };
-const FLOOR_Y = [null, 138, 74, 10, -54];           // 1階・2階・3階・屋上の床（足もとの高さ）
-const FLOOR_NAME = [null, '1階', '2階', '3階', '屋上'];
-// 階段（踊り場なしの折り返し）。k=1 は1階→2階
-const stairOf = (k) => (k % 2 ? { bx: 398, tx: 452 } : { bx: 452, tx: 398 });
-const ROOMS = {
-  1: [[452, 600, '1年A組'], [600, 680, '昇降口'], [680, 900, '職員室']],
-  2: [[452, 676, '2年A組'], [676, 900, '2年B組']],
-  3: [[452, 676, '音楽室'], [676, 900, '理科室']],
-};
 const inSchool = (p) => p.fl > 0;
 
 // ---------- 街の状態（1回の旅の間ずっと続く） ----------
@@ -57,17 +49,17 @@ function addGroup(id, n, boss) {
   const G = run.city.areas[id].groups;
   for (let i = 0; i < n; i++) {
     let fl = 0, x;
-    if (id === 'gakko') { // 学校は中の階に陣取る（親玉は屋上）
-      fl = boss && i === 0 ? 4 : [1, 2, 3].filter((f) => !G.some((g) => g.fl === f))[0] || 1 + Math.floor(Math.random() * 3);
-      x = rand(480, 870);
+    let room = null;
+    if (id === 'gakko') { // 学校は教室や廊下に陣取る（親玉は屋上）
+      const sp = schoolSpot(boss && i === 0); fl = sp.fl; room = sp.room; x = SCHOOL.ox + sp.x;
     } else {
-      x = rand(240, AREA_W - 100);
-      for (let k = 0; k < 6 && G.some((g) => Math.abs(g.x - x) < 200); k++) x = rand(240, AREA_W - 100);
+      x = rand(240, areaW(areaInfo(id)) - 100);
+      for (let k = 0; k < 6 && G.some((g) => Math.abs(g.x - x) < 200); k++) x = rand(240, areaW(areaInfo(id)) - 100);
       if (id === STALL_AREA) x = Math.max(x, 360);
     }
     const types = cityWave(id, fl);
     if (boss && i === 0) types.push('boss');
-    G.push({ x, fl, types, boss: !!(boss && i === 0), done: false, active: false });
+    G.push({ x, fl, room, types, boss: !!(boss && i === 0), done: false, active: false });
   }
 }
 const groupsLeft = (id) => run.city.areas[id].groups.filter((g) => !g.done).length;
@@ -105,40 +97,19 @@ function enterRow(row, x, y) {
   st.drops = []; st.enemies = []; st.spawnQ = []; st.shots = []; st.hazards = []; st.fx = [];
   st.row = row; st.lastArea = null;
   for (const a of CITY) if (a.row === row) for (const g of run.city.areas[a.id].groups) g.active = false;
-  const p = st.p; p.x = x; p.y = y; p.z = 0; p.vz = 0; p.dashT = 0; p.fl = 0; p.stair = null;
-  st.camX = Math.max(0, Math.min(ROW_W - W, p.x - W / 2)); st.camY = 0; st.facade = 1;
+  const p = st.p; p.x = x; p.y = y; p.z = 0; p.vz = 0; p.dashT = 0; p.fl = 0; p.path = null; p.room = null; p.seg = null;
+  st.camX = Math.max(0, Math.min(rowW(row) - W, p.x - W / 2)); st.camY = 0; st.facade = 1;
 }
 function goRow(row, x, y, dir) { if (st.trans) return; st.trans = { row, x, y, dir, t: 0, snap: null }; resetInputs(); SE.jump(); }
 
 // ---------- 移動の制限（streetUpdate の中で、動かしたあとに呼ぶ） ----------
 // 通り：奥行きの範囲。学校の中：その階の床の上だけ。階段：斜めに上り下り
 function cityMove(p, mx, my, sp) {
-  const A = curArea(), lx = p.x - A.col * AREA_W, isG = A.id === 'gakko', gx0 = gX(areaInfo('gakko'), 0);
-  if (p.stair) { // 階段の上：上か、上る向きの横で上る
-    const S = stairOf(p.stair.k), dirX = Math.sign(S.tx - S.bx);
-    const v = (my < 0 ? 1 : my > 0 ? -1 : 0) || mx * dirX;
-    p.stair.s = Math.max(0, Math.min(1, p.stair.s + v * sp / 62));
-    p.x = gx0 + S.bx + (S.tx - S.bx) * p.stair.s; p.y = FLOOR_Y[p.stair.k] + (FLOOR_Y[p.stair.k + 1] - FLOOR_Y[p.stair.k]) * p.stair.s;
-    if (v) p.face = (v > 0 ? dirX : -dirX) || p.face;
-    if (p.stair.s >= 1) { p.fl = p.stair.k + 1; p.stair = null; p.y = FLOOR_Y[p.fl]; }
-    else if (p.stair.s <= 0) { p.fl = p.stair.k; p.stair = null; p.y = FLOOR_Y[p.fl]; }
-    return;
-  }
-  if (inSchool(p)) {
-    const fy = FLOOR_Y[p.fl];
-    p.y = Math.max(fy - 3, Math.min(fy + 3, p.y));
-    p.x = Math.max(gx0 + SCH.x0 + 12, Math.min(gx0 + SCH.x1 - 12, p.x));
-    const lx2 = p.x - gx0;
-    // 階段に乗る：上り口で上、下り口で下
-    if (p.fl < 4) { const S = stairOf(p.fl); if (my < 0 && Math.abs(lx2 - S.bx) < 12) { p.stair = { k: p.fl, s: 0.02 }; return; } }
-    if (p.fl > 1) { const S = stairOf(p.fl - 1); if (my > 0 && Math.abs(lx2 - S.tx) < 12) { p.stair = { k: p.fl - 1, s: 0.98 }; return; } }
-    // 玄関から外へ
-    if (p.fl === 1 && my > 0 && Math.abs(lx2 - SCH.door) < 16 && p.y >= fy + 2) { p.fl = 0; p.y = LANE_TOP + 1; }
-    return;
-  }
-  // 通り
+  if (p.fl > 0 || p.path) { schoolMove(p, mx, my, sp); return; }
+  const A = curArea(), lx = p.x - areaX0(A);
   p.y = Math.max(LANE_TOP, Math.min(LANE_BOT, p.y));
-  if (isG && my < 0 && p.y <= LANE_TOP + 1 && Math.abs(lx - SCH.door) < 16) { p.fl = 1; p.y = FLOOR_Y[1] + 3; floaters.push({ text: 'おじゃまします！', x: p.x - st.camX, y: p.y - 70, life: 50, col: 'w' }); }
+  // 学校の正面玄関（車寄せ）で上：中へ
+  if (A.id === 'gakko' && my < 0 && p.y <= LANE_TOP + 1 && Math.abs(lx - SCHOOL.ox - SCHOOL.door) < 22) schoolEnter(p);
 }
 
 // ---------- 毎フレーム（streetUpdate から呼ぶ） ----------
@@ -162,23 +133,24 @@ function cityUpdate() {
   if (st.banner && st.banner.t > 0) st.banner.t--;
   if (st.news && st.news.t > 0) st.news.t--;
   // 学校の外壁は、中に入ると透ける
-  st.facade += ((inSchool(p) || p.stair ? 0.1 : 1) - st.facade) * 0.12;
-  const wantY = inSchool(p) || p.stair ? Math.min(0, p.y - 150) : 0;
+  st.facade += ((inSchool(p) || p.path ? 0 : 1) - st.facade) * 0.12;
+  if (st.row === 0) schoolUpdate();
+  const wantY = inSchool(p) || p.path ? Math.min(0, p.y - 150) : 0;
   st.camY += (wantY - st.camY) * 0.12;
   // 近づいた群れが襲ってくる（同じ通り・同じ階）
   for (const B of CITY.filter((a) => a.row === st.row)) {
     for (const g of run.city.areas[B.id].groups) {
       if (g.done) continue;
-      const gx = gX(B, g.x), pfl = p.stair ? -1 : p.fl || 0;
-      if (!g.active && pfl === g.fl && Math.abs(gx - p.x) < W * 0.5) {
+      const gx = gX(B, g.x), pfl = p.path ? -1 : p.fl || 0;
+      if (!g.active && pfl === (g.fl || 0) && (g.room || null) === (p.room || null) && Math.abs(gx - p.x) < W * 0.5) {
         g.active = true;
         const side0 = gx >= p.x ? 1 : -1;
         g.types.forEach((t, k) => {
           const side = k % 3 === 2 ? -side0 : side0;
           let x = p.x + side * (W / 2 + 16 + Math.floor(k / 2) * 26), y = null, band = null, bx = null;
-          if (g.fl) { const gx0 = gX(areaInfo('gakko'), 0); bx = [gx0 + SCH.x0 + 14, gx0 + SCH.x1 - 14]; x = Math.max(bx[0], Math.min(bx[1], gx + (k - g.types.length / 2) * 22)); y = FLOOR_Y[g.fl]; band = [y - 3, y + 3]; }
-          else if (x < 16 || x > ROW_W - 16) x = p.x - side * (W / 2 + 16 + k * 20);
-          st.spawnQ.push({ t, at: 10 + k * 30, x: Math.max(16, Math.min(ROW_W - 16, x)), y, band, bx, g });
+          if (g.fl) { bx = schoolBounds(g.fl, g.room); x = Math.max(bx[0], Math.min(bx[1], gx + (k - g.types.length / 2) * 24 + (Math.abs(gx - p.x) < 40 ? 60 : 0))); y = SCHOOL.F[g.fl]; band = [y - 3, y + 3]; }
+          else if (x < 16 || x > rowW(st.row) - 16) x = p.x - side * (W / 2 + 16 + k * 20);
+          st.spawnQ.push({ t, at: 10 + k * 30, x: Math.max(16, Math.min(rowW(st.row) - 16, x)), y, band, bx, room: g.room || null, g });
         });
         floaters.push({ text: g.boss ? '親玉だ！' : '宇宙人だ！', x: W / 2, y: 80, life: 60, col: 'r' });
       }
@@ -191,8 +163,8 @@ function cityUpdate() {
     run.city.areas[B.id].groups = run.city.areas[B.id].groups.filter((g) => !g.done);
   }
   // 交差点から奥（手前）の通りへ
-  if (!inSchool(p) && !p.stair) {
-    const lx = p.x - A.col * AREA_W, cx = crossX(A);
+  if (!inSchool(p) && !p.path) {
+    const lx = p.x - areaX0(A), cx = crossX(A);
     if (Math.abs(lx - cx) < 26) {
       const to = areaAt(A.col, A.row ? 0 : 1);
       if (A.row === 1 && p.y <= LANE_TOP + 1 && input.up) goRow(0, gX(to, crossX(to)), LANE_BOT - 6, -1);
@@ -205,7 +177,7 @@ function citySpawn(s) {
   const e = spawnEnemy(s.t);
   if (!e) return;
   e.x = s.x; e.group = s.g; e.face = s.x > st.p.x ? -1 : 1;
-  if (s.band) { e.y = s.y; e.band = s.band; e.bx = s.bx; }
+  if (s.band) { e.y = s.y; e.band = s.band; e.bx = s.bx; e.room = s.room; }
 }
 function areaFreed(A) {
   run.stages++; run.city.areas[A.id].freed++;
@@ -228,82 +200,33 @@ function cityReturn() {
 // 背景（今の通りの見えているエリア）
 function drawCityBg() {
   const cam = st.camX;
-  if (st.camY < 0) { ctx.fillStyle = st.row === 0 ? '#3cbcfc' : '#3cbcfc'; ctx.fillRect(0, Math.floor(st.camY) - 2, W, -Math.floor(st.camY) + 30); }
-  for (const A of CITY) if (A.row === st.row) { const x = A.col * AREA_W - cam; if (x < W && x + AREA_W > 0) ctx.drawImage(bgArea[A.id], Math.round(x), 0); }
+  if (st.camY < 0) { ctx.fillStyle = '#7ccaf4'; ctx.fillRect(0, Math.floor(st.camY) - 2, W, -Math.floor(st.camY) + 30); ctx.fillStyle = '#3cbcfc'; ctx.fillRect(0, Math.floor(st.camY) - 2, W, Math.max(0, -Math.floor(st.camY) - 200)); }
+  if (st.row === 0 && st.camY < -40) { // 屋上の高さから見える遠くの山並みと町
+    const px = -st.camX * 0.15;
+    ctx.fillStyle = '#9ab8c8'; for (let i = -1; i < 12; i++) { const x = ((px + i * 120) % 1440 + 1440) % 1440 - 240; ctx.beginPath(); ctx.moveTo(x, -110); ctx.lineTo(x + 70, -170 - (i % 3) * 12); ctx.lineTo(x + 150, -110); ctx.fill(); }
+    ctx.fillStyle = '#a8c890'; ctx.fillRect(0, -112, W, 40); ctx.fillStyle = '#c8d8a0'; for (let x = (px % 40 + 40) % 40 - 40; x < W; x += 40) ctx.fillRect(Math.round(x), -96, 30, 3);
+    ctx.fillStyle = '#d8c8b0'; for (let x = (px * 1.4 % 26 + 26) % 26 - 26; x < W; x += 26) { ctx.fillRect(Math.round(x), -84, 14, 8); ctx.fillStyle = '#7a5a4a'; ctx.fillRect(Math.round(x) - 1, -87, 16, 3); ctx.fillStyle = '#d8c8b0'; }
+  }
+  for (const A of CITY) if (A.row === st.row) { const x = areaX0(A) - cam; if (x < W && x + areaW(A) > 0) ctx.drawImage(bgArea[A.id], Math.round(x), 0); }
   if (st.row === 0) drawSchool();
 }
-// 学校：中（断面図）を描いてから、外壁を透け具合に合わせて重ねる
-function drawSchool() {
-  const gx0 = gX(areaInfo('gakko'), 0) - st.camX, X = (lx) => Math.round(gx0 + lx);
-  if (X(SCH.x1) < 0 || X(SCH.x0) > W) return;
-  const R = (lx, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(X(lx), Math.round(y), Math.round(w), Math.round(h)); };
-  const top = SCH.top, base = 146;
-  if (st.facade < 0.98) {
-    // 中：床・天井・部屋の仕切り・黒板や机
-    R(SCH.x0, top, SCH.x1 - SCH.x0, base - top, '#efe6d2');
-    for (let f = 1; f <= 3; f++) {
-      const fy = FLOOR_Y[f], cy = f < 3 ? FLOOR_Y[f + 1] + 4 : FLOOR_Y[4] + 4;
-      for (let x = SCH.x0 + 70; x < SCH.x1 - 10; x += 46) { R(x, cy + 10, 32, 20, '#bfe4f6'); R(x + 15, cy + 10, 2, 20, '#e8e0d0'); } // 奥の窓
-      for (const [a, b, name] of ROOMS[f]) {
-        R(a, cy, 3, fy - cy - 30, '#b8ae98'); // 仕切り（下は出入り口）
-        const cx = (a + b) / 2;
-        R(cx - 22, cy + 3, 44, 9, '#f8f4e8'); ctx.fillStyle = '#4a3a2a'; ctx.font = 'bold 7px "Hiragino Sans","Noto Sans JP",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(name, X(cx), Math.round(cy + 8));
-        if (name.includes('組')) {
-          R(a + 14, cy + 14, 56, 24, '#2e5a3e'); R(a + 14, cy + 38, 56, 2, '#8a6a3a'); // 黒板
-          for (let dx = a + 84; dx < b - 14; dx += 22) { R(dx, fy - 12, 14, 3, '#c8925a'); R(dx + 2, fy - 9, 2, 9, '#6a6a6a'); R(dx + 10, fy - 9, 2, 9, '#6a6a6a'); R(dx + 4, fy - 15, 6, 6, '#8a6a4a'); }
-        } else if (name === '職員室') { for (let dx = a + 16; dx < b - 20; dx += 36) { R(dx, fy - 14, 26, 4, '#8a8478'); R(dx + 2, fy - 10, 22, 10, '#a8a090'); R(dx + 8, fy - 22, 10, 8, '#3a3a44'); } }
-        else if (name === '昇降口') { for (let dx = a + 6; dx < b - 6; dx += 12) { R(dx, fy - 40, 10, 40, '#a8b0b8'); for (let yy = fy - 38; yy < fy - 2; yy += 7) R(dx + 1, yy, 8, 5, '#d8dce0'); } }
-        else if (name === '音楽室') { R(a + 30, fy - 22, 40, 14, '#1a1a1a'); R(a + 30, fy - 10, 40, 2, '#f4f4f4'); R(a + 32, fy - 8, 3, 8, '#1a1a1a'); R(a + 66, fy - 8, 3, 8, '#1a1a1a'); for (let k = 0; k < 4; k++) { R(a + 100 + k * 26, cy + 12, 14, 18, '#f4f0e0'); R(a + 104 + k * 26, cy + 15, 6, 6, '#c8a080'); } }
-        else if (name === '理科室') { R(a + 30, fy - 12, 60, 4, '#2a2a2a'); R(a + 32, fy - 8, 3, 8, '#555'); R(a + 85, fy - 8, 3, 8, '#555'); R(a + 120, fy - 40, 10, 10, '#f4f4ec'); R(a + 122, fy - 30, 6, 18, '#f4f4ec'); R(a + 118, fy - 28, 14, 2, '#f4f4ec'); R(a + 121, fy - 12, 2, 12, '#f4f4ec'); R(a + 127, fy - 12, 2, 12, '#f4f4ec'); R(a + 122, fy - 37, 2, 2, '#222'); R(a + 126, fy - 37, 2, 2, '#222'); }
-      }
-      R(SCH.x0, fy, SCH.x1 - SCH.x0, 4, '#9a9284'); R(SCH.x0, fy + 4, SCH.x1 - SCH.x0, 2, '#7a7468'); // 床
-    }
-    // 階段（折り返し）
-    for (let k = 1; k <= 3; k++) {
-      const S = stairOf(k), y0 = FLOOR_Y[k], y1 = FLOOR_Y[k + 1], n = 9;
-      for (let i = 0; i < n; i++) { const u = i / n; R(S.bx + (S.tx - S.bx) * u - (S.tx < S.bx ? 6 : 0), y0 + (y1 - y0) * u - 1, 7, y0 - (y0 + (y1 - y0) * u) + 2, '#b0a690'); R(S.bx + (S.tx - S.bx) * u - (S.tx < S.bx ? 6 : 0), y0 + (y1 - y0) * u - 1, 7, 2, '#d8cfb8'); }
-    }
-    // 屋上
-    R(SCH.x0, FLOOR_Y[4], SCH.x1 - SCH.x0, 6, '#9a9284'); for (let x = SCH.x0; x < SCH.x1; x += 8) R(x, FLOOR_Y[4] - 22, 1, 22, '#7a8a7a'); R(SCH.x0, FLOOR_Y[4] - 22, SCH.x1 - SCH.x0, 2, '#7a8a7a');
-    R(780, FLOOR_Y[4] - 40, 50, 34, '#c8c8c0'); R(780, FLOOR_Y[4] - 40, 50, 4, '#e8e8e0'); R(790, FLOOR_Y[4] - 30, 30, 2, '#9a9a94');
-    R(SCH.x0, base - 4, SCH.x1 - SCH.x0, 6, '#9a9284');
-    R(SCH.x0 - 4, top, 4, base - top, '#b8ae98'); R(SCH.x1, top, 4, base - top, '#b8ae98');
-  }
-  if (st.facade > 0.02) {
-    ctx.globalAlpha = Math.min(1, st.facade);
-    // 外壁：窓の並ぶ3階建て、時計、玄関
-    R(SCH.x0 - 4, top + 50, SCH.x1 - SCH.x0 + 8, base - top - 50, '#e8e0cc'); R(SCH.x0 - 6, top + 46, SCH.x1 - SCH.x0 + 12, 6, '#b8ae98');
-    for (let x = SCH.x0 + 70; x < SCH.x1 - 10; x += 26) R(x, top + 46 - 20, 1, 20, '#7a8a7a'); R(SCH.x0, top + 26, SCH.x1 - SCH.x0, 2, '#7a8a7a');
-    for (let f = 1; f <= 3; f++) { const wy = FLOOR_Y[f] - 50; for (let x = SCH.x0 + 16; x < SCH.x1 - 20; x += 30) { R(x, wy, 22, 26, '#9ac8e0'); R(x + 10, wy, 2, 26, '#e8e0cc'); R(x, wy + 12, 22, 2, '#e8e0cc'); } R(SCH.x0 - 4, FLOOR_Y[f] + 2, SCH.x1 - SCH.x0 + 8, 3, '#d0c6b0'); }
-    ctx.fillStyle = '#fcfcfc'; ctx.beginPath(); ctx.arc(X(SCH.door), top + 66, 10, 0, 7); ctx.fill(); ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 2; ctx.stroke(); R(SCH.door - 1, top + 58, 2, 8, '#3a3a3a'); R(SCH.door - 1, top + 65, 6, 2, '#3a3a3a');
-    R(SCH.door - 22, base - 40, 44, 40, '#6a8aa8'); R(SCH.door - 22, base - 40, 44, 3, '#4a5a6a'); R(SCH.door - 1, base - 37, 2, 37, '#4a5a6a');
-    ctx.globalAlpha = 1;
-  }
-}
 function drawCityOverlay() {
-  const p = st.p, A = curArea(), cam = st.camX, lx = p.x - A.col * AREA_W;
+  const p = st.p, A = curArea(), cam = st.camX, lx = p.x - areaX0(A);
   const blink = frame % 40 < 26;
-  if (!inSchool(p) && !p.stair && Math.abs(lx - crossX(A)) < 80 && blink) {
+  if (!inSchool(p) && !p.path && Math.abs(lx - crossX(A)) < 80 && blink) {
     const to = areaAt(A.col, A.row ? 0 : 1);
     text((A.row === 1 ? '↑ ' : '↓ ') + to.name + 'の通りへ（上下で移動）', gX(A, crossX(A)) - cam, A.row === 1 ? 138 : 212, 9, 'y');
   }
-  if (A.id === 'gakko' && blink) {
-    if (!inSchool(p) && !p.stair && Math.abs(lx - SCH.door) < 70) text('↑ 学校に入る', gX(A, SCH.door) - cam, 136, 9, 'y');
-    if (inSchool(p) && !p.stair) {
-      const gx0 = gX(A, 0);
-      if (p.fl < 4 && Math.abs(lx - stairOf(p.fl).bx) < 50) text('↑ 階段を上る', gx0 + stairOf(p.fl).bx - cam, FLOOR_Y[p.fl] - 64, 8, 'y');
-      if (p.fl > 1 && Math.abs(lx - stairOf(p.fl - 1).tx) < 50) text('↓ 下りる', gx0 + stairOf(p.fl - 1).tx - cam, FLOOR_Y[p.fl] + 12, 8, 'y');
-      if (p.fl === 1 && Math.abs(lx - SCH.door) < 50) text('↓ 外へ', gx0 + SCH.door - cam, FLOOR_Y[1] + 12, 8, 'y');
-    }
-  }
+  if (A.id === 'gakko' && blink && !inSchool(p) && !p.path && Math.abs(lx - SCHOOL.ox - SCHOOL.door) < 90) text('↑ 学校に入る', gX(A, SCHOOL.ox + SCHOOL.door) - cam, 128, 9, 'y');
+  if (A.id === 'gakko') drawSchoolHints();
   if (nearStall() && blink) text('屋台に戻れる', gX(areaInfo(STALL_AREA), 60) - cam, 120, 9, 'w');
   // まだいる群れの位置（画面の外なら端に印）
   for (const B of CITY.filter((a) => a.row === st.row)) for (const g of run.city.areas[B.id].groups) {
     if (g.active || g.done) continue;
-    const sx = gX(B, g.x) - cam, lbl = (g.boss ? '親玉' : '敵') + (g.fl ? '(' + FLOOR_NAME[g.fl] + ')' : '');
+    const sx = gX(B, g.x) - cam, lbl = (g.boss ? '親玉' : '敵') + (g.fl ? '(' + (g.room ? schRoom(g.room).name : g.fl === 3 ? '屋上' : FLOOR_NAME2[g.fl] + 'の廊下') + ')' : '');
     if (sx < 0 && sx > -AREA_W * 1.5) text('◀' + lbl, 30, 170 + st.camY, 8, 'r');
     else if (sx > W && sx < W + AREA_W * 1.5) text(lbl + '▶', W - 30, 170 + st.camY, 8, 'r');
-    else if (sx >= 0 && sx <= W) { ctx.fillStyle = 'rgba(255,40,40,.6)'; ctx.fillRect(Math.round(sx - 6), g.fl ? FLOOR_Y[g.fl] - 66 : 150, 12, 2); if (g.fl) text(FLOOR_NAME[g.fl] + 'に敵', sx, (g.fl ? FLOOR_Y[g.fl] - 72 : 144), 7, 'r'); }
+    else if (sx >= 0 && sx <= W) { ctx.fillStyle = 'rgba(255,40,40,.6)'; const yy = g.fl ? SCHOOL.F[g.fl] - 66 : 150; ctx.fillRect(Math.round(sx - 6), yy, 12, 2); if (g.fl) text(lbl, sx, yy - 6, 7, 'r'); }
   }
 }
 function drawCityHUD() {
@@ -318,8 +241,8 @@ function drawCityHUD() {
     if (a.id === STALL_AREA) { ctx.fillStyle = '#fff'; ctx.fillRect(x + 1, y + ch - 3, 3, 1); }
   }
   // 自分の位置
-  ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(x0 + st.p.x / AREA_W * cw), y0 + st.row * ch + 3, 2, 2);
-  text(here.name + (inSchool(st.p) ? '・' + FLOOR_NAME[st.p.fl] : st.p.stair ? '・階段' : ''), x0 + cw * 2, y0 + ch * 2 + 8, 8, 'w');
+  ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(x0 + here.col * cw + (st.p.x - areaX0(here)) / areaW(here) * cw), y0 + st.row * ch + 3, 2, 2);
+  text(here.name + (st.p.path ? '・階段' : inSchool(st.p) ? '・' + (st.p.room ? schRoom(st.p.room).name : st.p.fl === 3 && (schLX(st.p) < 1590 || schLX(st.p) > 2070) ? '屋上' : FLOOR_NAME2[st.p.fl] + '廊下') : ''), x0 + cw * 2, y0 + ch * 2 + 8, 8, 'w');
   if (st.banner && st.banner.t > 0) {
     const a = Math.min(1, st.banner.t / 30);
     ctx.fillStyle = 'rgba(0,0,0,' + (0.55 * a).toFixed(2) + ')'; ctx.fillRect(W / 2 - 90, 74, 180, 34);
@@ -331,7 +254,7 @@ function buildCityBackgrounds() {
   for (const a of CITY) bgArea[a.id] = buildAreaBg(a);
 }
 function buildAreaBg(A) {
-  const c = canvas(AREA_W, H), g = c.getContext('2d'), Wd = AREA_W;
+  const Wd = areaW(A), c = canvas(Wd, H), g = c.getContext('2d');
   let seed = A.col * 97 + A.row * 31 + 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
   const T = (s, x, y, size, col) => { g.fillStyle = col; g.font = 'bold ' + size + 'px "Hiragino Sans","Noto Sans JP",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x, y); };
@@ -402,20 +325,19 @@ function buildAreaBg(A) {
       R(780, 100, 2, 46, '#6a6a6a'); R(860, 100, 2, 46, '#6a6a6a'); for (let y = 100; y < 146; y += 4) R(780, y, 82, 1, 'rgba(60,60,60,.6)'); for (let x = 780; x < 862; x += 4) R(x, 100, 1, 46, 'rgba(60,60,60,.6)');
       ground(FRONT, 'grass'); break;
     }
-    case 'gakko': { // 学校のまわり（家・ブロック塀・電柱・自販機。真ん中に学校の建物と校門）
+    case 'gakko': { // 学校のまわり：両はしは住宅、真ん中は学校の前庭（建物は school.js で描く）
       for (let x = 0; x < Wd;) {
+        if (x > 200 && x < Wd - 260) { x = Wd - 250; continue; }
         const bw = 80 + Math.floor(rnd() * 30), roof = ['#5a6a8a', '#8a4a3a', '#4a6a5a'][Math.floor(rnd() * 3)];
         R(x + 8, 70, bw - 16, 60, rnd() < 0.5 ? '#ece0c8' : '#e0d8d0');
         g.fillStyle = roof; g.beginPath(); g.moveTo(x, 74); g.lineTo(x + bw / 2, 44); g.lineTo(x + bw, 74); g.fill();
-        R(x + 20, 86, 16, 14, '#7aa0c0'); R(x + bw - 36, 86, 16, 14, '#7aa0c0'); R(x + 27, 86, 1, 14, '#ece0c8');
+        R(x + 20, 86, 16, 14, '#7aa0c0'); R(x + bw - 36, 86, 16, 14, '#7aa0c0');
         x += bw + 6;
       }
-      R(0, 118, Wd, FRONT - 118, '#b8b4a8'); for (let x = 0; x < Wd; x += 16) R(x, 118, 1, FRONT - 118, '#9a968a'); for (let y = 126; y < FRONT; y += 8) R(0, y, Wd, 1, '#9a968a');
-      for (let x = 60; x < Wd; x += 220) { R(x, 30, 4, FRONT - 30, '#8a8478'); R(x - 10, 40, 24, 2, '#6a6458'); }
-      R(0, 38, Wd, 1, '#2a2a2a'); R(0, 46, Wd, 1, '#2a2a2a');
-      R(960, 108, 22, 38, '#e83a3a'); R(963, 112, 16, 12, '#c8e8f8'); R(963, 128, 16, 4, '#2a2a2a');
-      R(360, 40, 560, FRONT - 40, '#c8e0f0'); R(360, 128, 560, FRONT - 128, '#d8c8a0'); // 校庭
-      R(600, 112, 8, 34, '#a8a8a0'); R(672, 112, 8, 34, '#a8a8a0'); R(560, 116, 40, 16, '#e8e4d8'); T('おでん中学校', 580, 124, 6, '#2a2a2a');
+      R(240, 120, Wd - 500, FRONT - 120, '#b8c8a0'); // 校地の生け垣
+      for (let x = 240; x < Wd - 260; x += 12) { g.fillStyle = '#5a8a4a'; g.beginPath(); g.arc(x + 6, 124, 7, 0, 7); g.fill(); }
+      R(SCHOOL.ox + SCHOOL.door - 70, 112, 8, 34, '#a8a8a0'); R(SCHOOL.ox + SCHOOL.door + 62, 112, 8, 34, '#a8a8a0'); R(SCHOOL.ox + SCHOOL.door - 110, 116, 40, 16, '#e8e4d8'); T('おでん町立学校', SCHOOL.ox + SCHOOL.door - 90, 124, 6, '#2a2a2a');
+      R(Wd - 140, 108, 22, 38, '#e83a3a'); R(Wd - 137, 112, 16, 12, '#c8e8f8'); R(Wd - 137, 128, 16, 4, '#2a2a2a');
       ground(FRONT, 'tile'); break;
     }
     case 'jinja': { // 神社（鳥居・社殿・石灯籠・杉）

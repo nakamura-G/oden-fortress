@@ -1,11 +1,12 @@
 // オフライン対応：ゲームのファイルを端末に保存し、機内モードでも起動できるようにする。
 // ネットがつながっているときは常に最新版を取りに行き（3秒で諦める）、つながらないときだけ保存分を使う。
 // ファイルを更新したら CACHE の番号を上げること。
-const CACHE = 'oden-fortress-v21';
+const CACHE = 'oden-fortress-v22';
 const FILES = [
   './',
   './index.html',
   './chara.js',
+  './school.js',
   './city.js',
   './game.js',
   './manifest.webmanifest',
