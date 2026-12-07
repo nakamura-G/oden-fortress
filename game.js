@@ -2,7 +2,7 @@
 // お昼：迷惑客をおでんで追い払いながら営業（さりげない人助け）→ 宇宙人襲来 → 生身のおじさんがベルトスクロールで戦う
 'use strict';
 
-const VERSION = 'proto-11.1';
+const VERSION = 'proto-12';
 let W = 400; const H = 216;
 
 // ---------- パレット ----------
@@ -540,7 +540,7 @@ function buildPart(id) { if (!isBuilt(id)) run.built.push(id); run.partLv[id] = 
 function partLv(id) { return isBuilt(id) ? (run.partLv[id] || 1) : 0; }
 function partExtra() { return run.built.reduce((a, id) => a + partLv(id) - 1, 0); }
 // 攻撃力の倍率：レベル・失敗作・部品の強化で少しずつ上がる
-function power() { return (1 + 0.07 * (run.lv - 1)) * (1 + 0.1 * run.dmgBonus) * (1 + 0.05 * partExtra()) * chargeMul; }
+function power() { return (1 + 0.07 * (run.lv - 1)) * (1 + 0.1 * run.dmgBonus) * (1 + 0.05 * partExtra()) * chargeMul * (st && st.buffAtk > 0 ? 1.5 : 1); }
 let chargeMul = 1; // 溜め攻撃の間だけ上がる
 function addMat(id, n = 1) { run.mats[id] = (run.mats[id] || 0) + n; }
 
@@ -577,9 +577,9 @@ function say(c, msg, col) { floaters.push({ text: msg, x: c ? c.x - (st ? st.cam
 // 屋台まわりの配置
 const STALL_SC = 0.62, STALL_L = 2, STALL_W = Math.ceil(300 * STALL_SC), STALL_FRONT = STALL_L + STALL_W;
 const STALL_BASE = 158, STALL_TOP = STALL_BASE - Math.ceil(192 * STALL_SC);
-const IN_X = 132;                 // 屋台の中のおじさんの位置
-const SEATS = [210, 242, 274];   // 屋台の横の丸椅子
-const SEAT_Y = 156;
+const IN_X = 36;                  // 屋台の中のおじさんの位置（屋台の左側）
+const SEATS = [96, 128, 160];     // カウンターの前の丸椅子
+const SEAT_Y = 163;
 const THROW_RANGE = 200;          // 屋台の中から投げて届く距離
 const KASU = {
   donari:   { name: '怒鳴る客', hp: 3, spd: 0.9, lines: ['おい！ちくわが曲がってるぞ！', '大根が丸すぎるんだよ！', '店長呼べ！', '俺はお客様だぞ！'] },
@@ -623,7 +623,7 @@ function freeSeat() { return SEATS.find((sx) => !st.cust.some((c) => c.seat === 
 function newShopCustomer(who) {
   const seat = freeSeat(); if (seat === undefined) return null;
   const id = who || pick(['salary', 'obachan', 'student', 'salary', 'obachan']);
-  const c = { id, x: W + 20, y: rand(LANE_TOP + 14, LANE_BOT - 4), seat, state: 'walk', t: 0, patience: 1, eatT: 0, pay: pick([200, 240, 300, 360]), hitCd: 0, z: 0 };
+  const c = { id, x: W + 20, y: LANE_TOP + 1, seat, state: 'walk', t: 0, patience: 1, eatT: 0, pay: pick([200, 240, 300, 360]), hitCd: 0, z: 0 }; // お客さんは歩道の奥側を歩いてくる
   st.cust.push(c); return c;
 }
 const seated = (c) => c.state === 'wait' || c.state === 'eat';
@@ -644,7 +644,7 @@ function updateCustomers() {
   for (const c of st.cust) {
     c.t++; if (c.hitCd > 0) c.hitCd--;
     if (c.state === 'walk') {
-      const dx = c.seat - c.x, dy = SEAT_Y - c.y;
+      const dx = c.seat - c.x, dy = (Math.abs(dx) < 4 ? SEAT_Y : LANE_TOP + 1) - c.y;
       c.x += Math.sign(dx) * Math.min(Math.abs(dx), 1.5); c.y += Math.sign(dy) * Math.min(Math.abs(dy), 0.9);
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1) { c.state = 'wait'; c.t = 0; }
     } else if (c.state === 'wait') {
@@ -660,7 +660,7 @@ function updateCustomers() {
         else say(c, pick(['ごちそうさん！', 'また来るよ', 'たまご、世界一！']), 'y');
         c.state = 'leave';
       }
-    } else if (c.state === 'leave') { c.x += c.angry ? 2.4 : 1.5; c.y += (LANE_TOP + 24 - c.y) * 0.02; }
+    } else if (c.state === 'leave') { c.x += c.angry ? 2.4 : 1.5; c.y += (LANE_TOP + 1 - c.y) * 0.08; }
     else if (c.state === 'fly') { c.x += c.vx; c.z += c.vz; c.vz -= 0.25; if (c.z <= 0 && c.vz < 0) { c.z = 0; c.state = 'leave'; c.angry = true; } }
   }
   st.cust = st.cust.filter((c) => c.x < W + 60);
@@ -734,7 +734,7 @@ function updateKasu(e) {
   const spd = K.spd;
   switch (e.kasu) {
     case 'donari': // 席の近くで怒鳴る。お客さんが落ち着いて食べられない
-      if (e.state === 'walk') { if (moveTo(SEATS[2] + 44, LANE_TOP + 22, spd)) { e.state = 'yell'; e.t = 0; kasuSay(e); } }
+      if (e.state === 'walk') { if (moveTo(SEATS[2] + 48, LANE_TOP + 24, spd)) { e.state = 'yell'; e.t = 0; kasuSay(e); } }
       else if (e.state === 'yell') {
         e.face = -1; if (e.t % 260 === 0) kasuSay(e);
         if (!p.inStall && Math.abs(p.x - e.x) < 32 && Math.abs(p.y - e.y) < 10 && --e.cd <= 0) { e.cd = 90; hurtPlayer(e.x, 1); kasuSay(e, 'どけっ！'); }
@@ -1134,6 +1134,7 @@ function goSortie(id, kaiju) { closePanels(); $('fade').style.opacity = 1; setTi
 function curMod() { return (st && st.mod) || SORTIES.shoten; }
 const BOSS_NAMES = { brute: '宇宙人の親玉', guard: '盾の親玉', gunner: '光線銃の親玉' };
 function startStage(kaiju, modId) {
+  if (kaiju && isBuilt('wing')) { startKaijuAir(); return; } // 空を飛べるなら空中戦
   const mod = SORTIES[modId || 'shoten'];
   if (!kaiju && mod.space) { startSpace(mod); return; }
   setPhase('street'); closePanels(); resetInputs();
@@ -1501,6 +1502,7 @@ function updateHazards() {
 function hurtPlayer(fromX, dmg) {
   const p = st.p;
   if (p.inv > 0 || p.dashT > 0 || st.cleared || p.hp <= 0) return;
+  if (barrierBlock()) return;
   if (p.ps.armor && Math.random() < p.ps.armor) { p.inv = 30; floaters.push({ text: '装甲で防いだ！', x: p.x - st.camX, y: p.y - 70, life: 50, col: 'c' }); SE.hit(); return; }
   p.hp -= dmg + (st.kaiju ? Math.floor(dmgUp() / 2) : dmgUp()); p.inv = 70; // 怪獣戦は攻撃そのものが重いので上乗せは半分 p.hurtT = 18; shake = 8; SE.hurt();
   p.x += (p.x < fromX ? -1 : 1) * 10; p.atkT = 0; p.step = 0; p.buffered = false;
@@ -1529,7 +1531,7 @@ function playerDown() {
     const ev = HELP_EVENTS.find((e) => e.id === run.helped[0]);
     st.kaiju.paused = true;
     openDialog(ev.assist.name, ev.assist.lines, null, () => {
-      for (const id of run.helped) st.helpers.push({ id, power: HELP_EVENTS.find((e) => e.id === id).assist.power, t: 0, x: 0 });
+      for (const id of run.helped) supportArrive(id, true);
       p.hp = p.maxHp; p.inv = 120; st.kaiju.paused = false;
       showToast('助けた人が駆けつけた！', 1600);
     });
@@ -1555,7 +1557,10 @@ function startSpace(mod) {
   $('btnAttack').textContent = '撃つ';
   showToast('大空へ！宇宙人の空中母艦を叩け！', 1800);
 }
-const spaceBox = (p) => ({ x: p.x - 56, y: p.y - 62, w: 112, h: 66 });
+// 怪獣との空中戦では屋台を小さく描く（怪獣の大きさが引き立つように）
+const stallScale = () => (st && st.kaijuAir ? 0.62 : 1);
+const spaceBox = (p) => { const s = stallScale(); return { x: p.x - 56 * s, y: p.y - 62 * s, w: 112 * s, h: 66 * s }; };
+const spaceCenter = (p) => { const b = spaceBox(p); return { x: b.x + b.w / 2, y: b.y + b.h / 2 }; };
 function spawnSpace(kind) {
   const y = rand(56, 200), d = diff();
   if (kind === 'ufo') st.enemies.push({ kind, x: W + 30, y, by: y, w: 30, h: 15, hp: Math.round(3 * d), vx: -1.3 - Math.random() * 0.6, t: rand(0, 100), cd: rand(60, 140), money: 40, exp: 12 });
@@ -1571,7 +1576,8 @@ function spaceUpdate() {
   if (input.left) mx -= 1; if (input.right) mx += 1; if (input.up) my -= 1; if (input.down) my += 1;
   const sp = ps.speed * 1.25;
   if (p.dashT > 0) { p.dashT--; p.x += 5; } else { p.x += mx * sp; p.y += my * sp; }
-  p.x = Math.max(70, Math.min(W - 70, p.x)); p.y = Math.max(100, Math.min(H - 6, p.y));
+  if (st.kaijuAir) { p.x = Math.max(60, Math.min(W - 240, p.x)); p.y = Math.max(98, Math.min(H - 4, p.y)); } // 上はHUDにかからないように
+  else { p.x = Math.max(70, Math.min(W - 70, p.x)); p.y = Math.max(100, Math.min(H - 6, p.y)); }
   if (input.jumpPressed && p.dashT === 0) { p.dashT = 14; p.inv = Math.max(p.inv, 16); SE.jump(); }
   input.jumpPressed = false;
   updateCharge(p, (lv) => { chargeMul = lv === 2 ? 2.4 : 1.5; spaceAttack(3); chargeMul = 1; p.step = 0; p.window = 0; st.chargeText = { text: (lv === 2 ? '超・' : '溜め・') + COMBO_NAMES[WEAPON_IDS[p.weapon || 0]][2], t: 70 }; st.finText = 0; for (const s of st.shots) if (s.life > 0 && !s.charged && (s.big || s.kind === 'big' || s.kind === 'missile' || s.kind === 'egg' || s.kind === 'daikon')) { s.charged = lv; if (lv === 2) s.scale = 1.6; } shake = 10; });
@@ -1589,7 +1595,8 @@ function spaceUpdate() {
   input.swapPressed = false;
 
   // 敵の出現
-  if (!st.mother && st.t < st.motherAt && st.t % Math.max(28, Math.round(60 / diff())) === 0) {
+  if (st.kaijuAir) { updateKaijuAir(); updateSupport(); }
+  else if (!st.mother && st.t < st.motherAt && st.t % Math.max(28, Math.round(60 / diff())) === 0) {
     const r = Math.random(), adv = run.stages >= 2 || frac() > 0.2;
     spawnSpace(adv && r < 0.15 ? 'sniper' : adv && r < 0.27 ? 'mine' : r < 0.7 ? 'ufo' : 'rock');
   }
@@ -1626,7 +1633,7 @@ function spaceUpdate() {
   st.ebul = st.ebul.filter((b) => !b.dead && b.x > -20 && b.x < W + 20 && b.y > -20 && b.y < H + 20);
   // 自分の弾
   for (const s of st.shots) {
-    if (s.delay > 0) { s.delay--; s.x = p.x + 80; s.y = p.y - 34; continue; }
+    if (s.delay > 0) { s.delay--; s.x = p.x + 80 * stallScale(); s.y = p.y - 34 * stallScale(); continue; }
     if (s.homing) {
       const t = st.enemies.slice().sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0];
       if (t) { s.vx += Math.sign(t.x - s.x) * 0.3; s.vy += Math.sign(t.y - s.y) * 0.3; s.vx = Math.max(-6, Math.min(6, s.vx)); s.vy = Math.max(-4, Math.min(4, s.vy)); }
@@ -1634,6 +1641,7 @@ function spaceUpdate() {
     }
     s.x += s.vx; s.y += s.vy || 0; s.life--; if (s.rot !== undefined) s.rot += 0.35;
     if (s.bounceEdges && (s.y < 50 || s.y > 206)) s.vy = -s.vy;
+    if (st.kaijuAir) kaShotHit(s);
     for (const e of st.enemies) {
       if (s.life <= 0 || e.hp <= 0 || s.hit.has(e)) continue;
       const r = s.kind === 'big' || s.big ? 16 : 6;
@@ -1668,7 +1676,7 @@ function spaceUpdate() {
 }
 const overlapBox = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 function spaceAttack(step) {
-  const p = st.p, bonus = power(), x = p.x + 80, y = p.y - 34;
+  const p = st.p, bonus = power(), x = p.x + 80 * stallScale(), y = p.y - 34 * stallScale();
   p.muzzle = 8;
   const wid = WEAPON_IDS[p.weapon || 0];
   if (wid === 'daikon') {
@@ -1678,7 +1686,7 @@ function spaceAttack(step) {
   }
   if (wid === 'konnyaku') {
     if (step < 3) { p.atkT = 12; SE.konnyaku(); for (const vy of step === 1 ? [-2] : [-2.5, 0, 2.5]) st.shots.push({ kind: 'konnyaku', x, y, vx: 5, vy, bounceEdges: true, dmg: 1 * bonus, life: 150, hit: new Set(), pierce: true }); }
-    else { p.atkT = 30; SE.roar(); st.finText = 70; shake = 22; st.ebul = []; for (const e of st.enemies) { e.hp -= 2 * bonus; e.flash = 8; if (e.hp <= 0) spaceKill(e); } }
+    else { p.atkT = 30; SE.roar(); st.finText = 70; shake = 22; st.ebul = []; for (const e of st.enemies) { e.hp -= 2 * bonus; e.flash = 8; if (e.hp <= 0) spaceKill(e); } if (st.kaijuAir && st.kaiju && !st.kaiju.intro) { const R = kaRegions(st.kaiju); kaijuAirDamage(3 * bonus, R.body.x + 30, R.body.y + 40, 'body'); } }
     return;
   }
   if (wid === 'tamago') {
@@ -1710,11 +1718,13 @@ function spaceKill(e) {
     setTimeout(() => { if (phase === 'street' && st && st.space) { for (const dr of st.drops) addMat(dr.id); $('fade').style.opacity = 1; setTimeout(() => { if (phase === 'street') enterBase(); $('fade').style.opacity = 0; }, 500); } }, 2200);
   } else if (Math.random() < 0.4 * (curMod().dropMul || 1)) st.drops.push({ id: pick(ids), x: e.x, y: e.y, t: 0 });
 }
-function spaceHurt() {
+function spaceHurt(dmg = 1) {
   const p = st.p;
-  if (p.inv > 0) return;
+  if (p.inv > 0 || p.dashT > 0 || st.cleared || p.hp <= 0) return;
+  if (barrierBlock()) return;
   if (p.ps.armor && Math.random() < p.ps.armor) { p.inv = 30; floaters.push({ text: '装甲で防いだ！', x: p.x, y: p.y - 50, life: 50, col: 'c' }); return; }
-  p.hp -= 1 + dmgUp(); p.inv = 80; shake = 8; SE.hurt();
+  p.hp -= dmg + (st.kaiju ? Math.floor(dmgUp() / 2) : dmgUp()); p.inv = 80; shake = 8; SE.hurt();
+  if (p.hp <= 0 && st.kaiju) { playerDown(); return; }
   if (p.hp <= 0) {
     p.hp = 0; const lost = loseSortieMats(); showToast('やられた…屋台に逃げ帰る' + (lost ? '（拾った素材を' + lost + '個落とした）' : ''), 1800);
     st.cleared = true;
@@ -1722,6 +1732,7 @@ function spaceHurt() {
   }
 }
 function renderSpace() {
+  if (st.kaijuAir) { renderKaijuAir(); renderSpaceBody(); return; }
   // 青空（上ほど濃い）・太陽・遠くの雲海・眼下の街
   const bands = ['#2c7cf0', '#3c8cf4', '#4c9cf8', '#60acfa', '#78bcfc', '#90ccfc', '#a8dcfc'];
   bands.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(0, Math.round(i * H / bands.length), W, Math.ceil(H / bands.length)); });
@@ -1732,6 +1743,9 @@ function renderSpace() {
   ctx.fillStyle = '#5868a0'; const off2 = (frame * 0.5) % 60;
   for (let x = -off2, i = 0; x < W + 60; x += 30, i++) { const h = 10 + ((i * 37) % 22); ctx.fillRect(Math.round(x), H - h, 26, h); }
   ctx.fillStyle = '#fcfcfc'; for (const c of stars) { const a = c.z > 1.2 ? 0.95 : 0.6; ctx.globalAlpha = a; ctx.beginPath(); ctx.ellipse(Math.round(c.x), Math.round(c.y), c.w, c.w * 0.32, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(Math.round(c.x - c.w * 0.3), Math.round(c.y - c.w * 0.18), c.w * 0.45, c.w * 0.3, 0, 0, Math.PI * 2); ctx.fill(); } ctx.globalAlpha = 1;
+  renderSpaceBody();
+}
+function renderSpaceBody() {
   const p = st.p;
   for (const d of st.drops) drawImg(SPR['mat_' + d.id], d.x - 6, d.y - 6);
   for (const e of st.enemies) {
@@ -1761,6 +1775,7 @@ function renderSpace() {
   }
   // 空飛ぶ屋台
   if (!(p.inv > 0 && frame % 4 < 2 && p.dashT === 0)) {
+    const SS = stallScale(); ctx.save(); ctx.translate(p.x, p.y); ctx.scale(SS, SS); ctx.translate(-p.x, -p.y);
     const sm = SPR.stallSmall, sx = p.x - 75, sy = p.y - sm.h + 10 + Math.round(Math.sin(frame / 10) * 2);
     for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? P.y : P.o; ctx.fillRect(Math.round(sx - 10 - i * 6 - (frame % 3) * 2), Math.round(sy + 70 + i), 8, 6); } // 噴射
     drawImg(sm.back, sx, sy);
@@ -1771,10 +1786,13 @@ function renderSpace() {
     ctx.fillStyle = P.d; ctx.fillRect(Math.round(bx), Math.round(sy + 50), 14, 8);
     if (p.muzzle > 0) { ctx.fillStyle = P.y; ctx.fillRect(Math.round(bx + 14), Math.round(sy + 48), 8, 12); }
     if (p.dashT > 0) for (let i = 0; i < 3; i++) { ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillRect(Math.round(sx - 30), Math.round(sy + 20 + i * 14), 24, 3); }
+    ctx.restore();
   }
   for (const q of particles) { ctx.fillStyle = P[q.col]; ctx.fillRect(Math.round(q.x), Math.round(q.y), 3, 3); }
-  for (const f of floaters) text(f.text, Math.round(f.x), Math.round(f.y), 10, f.col);
-  if (st.mother && st.mother.hp > 0) { text('宇宙人の空中母艦', W / 2, 26, 10, 'r'); ctx.fillStyle = P.d; ctx.fillRect(W / 2 - 90, 33, 180, 5); ctx.fillStyle = P.p; ctx.fillRect(W / 2 - 90, 33, Math.round(180 * st.mother.hp / st.mother.maxHp), 5); }
+  if (st.kaijuAir) { renderKaijuAirFront(); drawSupport(); }
+  for (const f of floaters) text(f.text, Math.round(Math.min(W - 40, Math.max(40, f.x))), Math.round(f.y), 10, f.col);
+  if (st.kaijuAir) { const k = st.kaiju; if (k && k.hp > 0) { text(k.name, W / 2, 26, 10, 'r'); ctx.fillStyle = P.d; ctx.fillRect(W / 2 - 90, 33, 180, 5); ctx.fillStyle = P.p; ctx.fillRect(W / 2 - 90, 33, Math.round(180 * Math.max(0, k.hp) / k.maxHp), 5); } }
+  else if (st.mother && st.mother.hp > 0) { text('宇宙人の空中母艦', W / 2, 26, 10, 'r'); ctx.fillStyle = P.d; ctx.fillRect(W / 2 - 90, 33, 180, 5); ctx.fillStyle = P.p; ctx.fillRect(W / 2 - 90, 33, Math.round(180 * st.mother.hp / st.mother.maxHp), 5); }
   else { const left = Math.max(0, st.motherAt - st.t); ctx.fillStyle = P.d; ctx.fillRect(W / 2 - 50, 26, 100, 3); ctx.fillStyle = P.y; ctx.fillRect(W / 2 - 50, 26, Math.round(100 * (1 - left / st.motherAt)), 3); }
 }
 
@@ -2020,7 +2038,8 @@ function makeKaijuDesign() {
 function ensureKaiju() {
   if (!run.kaiju) {
     const d = makeKaijuDesign();
-    const hp = Math.round(320 * power() * (1 + 0.1 * run.built.length) * (1 + Math.min(0.5, run.T / 60000 / 480)));
+    // 空中戦は頭（弱点）を狙い続けられるので、そのぶん体力を多めにする
+    const hp = Math.round(320 * power() * (1 + 0.1 * run.built.length) * (1 + Math.min(0.5, run.T / 60000 / 480)) * (isBuilt('wing') ? 2.2 : 1));
     run.kaiju = { d, name: d.name, hp, maxHp: hp, rage: false };
   }
   if (!kaijuSpr) buildKaijuSprites(run.kaiju.d);
@@ -2045,7 +2064,7 @@ function kMouth(k) { const h = k.head; return { x: h.x + (20 - KHEAD.x) * KSC, y
 function startKaiju() {
   ensureKaiju();
   const rk = run.kaiju, first = rk.hp >= rk.maxHp;
-  st.bldgs = makeBuildings();
+  st.bldgs = makeBuildings(); st.support = newSupport();
   st.kaiju = { isKaiju: true, name: rk.name, x: st.camX + W + (first ? 420 : 140), y: 190, hp: rk.hp, maxHp: rk.maxHp, atks: ['breath', 'tail', 'stomp', 'bite'], rage: rk.rage, cd: 160, cur: null, t: 0, flash: 0, minionT: 700, paused: false, intro: first ? 1 : 0, head: null };
   st.kaiju.head = kHeadHome(st.kaiju);
   st.zoom = first ? 0.3 : 1;
@@ -2147,7 +2166,8 @@ function endAtk(k, cd) { k.cur = null; k.cd = Math.max(34, Math.round(cd * (k.ra
 function kaijuDefeated() {
   const k = st.kaiju; if (k.dead) return;
   k.dead = true; run.kaijuDead = true; run.kaiju.hp = 0; shake = 60; SE.roar();
-  for (let i = 0; i < 160; i++) particles.push({ x: k.x + rand(-80, 200), y: k.y - rand(0, 220), vx: rand(-3, 3), vy: rand(-4, 1), life: rand(40, 90), col: pick(['y', 'o', 'w', 'r']), world: true });
+  const cx = k.air ? k.ax + 150 : k.x, cy = k.air ? k.ay + 250 : k.y;
+  for (let i = 0; i < 160; i++) particles.push({ x: cx + rand(-80, 200), y: cy - rand(0, 220), vx: rand(-3, 3), vy: rand(-4, 1), life: rand(40, 90), col: pick(['y', 'o', 'w', 'r']), world: true });
   st.zoomOutEnd = true;
   setTimeout(() => endGame(true), 3200);
 }
@@ -2169,7 +2189,7 @@ function drawCityBack() {
   }
 }
 function drawKaiju(k) {
-  if (k.flash && frame % 2) return;
+  if (k.flash > 2) ctx.globalAlpha = 0.75;
   const cam = st.camX, a = k.cur;
   const charging = a && a.id === 'breath' && a.t < (a.high ? 40 : k.rage ? 60 : 80) && frame % 8 < 5;
   const bx = kBodyX(k) - cam, by = kBodyY(k);
@@ -2190,6 +2210,7 @@ function drawKaiju(k) {
       ctx.fillStyle = frame % 4 < 2 ? P.w : P.y; ctx.beginPath(); ctx.arc(Math.round(a.bx - cam), Math.round(gy), 14, 0, Math.PI * 2); ctx.fill();
     }
   }
+  ctx.globalAlpha = 1;
   if (k.weak && frame % 12 < 7) { const m = kMouth(k); text(a && a.id === 'bite' ? 'チャンス！顔を殴れ！' : '弱点！', Math.round(Math.max(60, Math.min(W - 60, m.x - cam + 40))), Math.round(Math.max(20, Math.min(H - 30, m.y - 10))), 11, 'y'); }
 }
 // 画面の手前に描くもの（巨大な足・尻尾）
@@ -2225,20 +2246,255 @@ function drawKaijuMap(k) {
   ctx.fillStyle = frame % 20 < 12 ? P.r : P.w; ctx.fillRect(x + 5 + Math.round(KFOOT * s) - 14, y + 4 + h - 2, 2, 2);
   text('全長' + run.kaiju.d.meters + 'm', x + 5 + w / 2, y + h + 10, 7, 'w');
 }
-function updateHelpers() {
-  const k = st.kaiju;
-  for (const h of st.helpers) {
-    h.t++;
-    const tgt = k && k.hp > 0 ? k : targets()[0];
-    if (!tgt) continue;
-    const period = h.power === 'beam' ? 150 : h.power === 'cards' ? 90 : 220;
-    if (h.t % period === 0) {
-      const dmg = h.power === 'beam' ? 6 : h.power === 'cards' ? 3 : 9;
-      h.fx = 20; h.tx = tgt.x; h.ty = tgt.y;
-      hitEnemy(tgt, { dmg, face: 1, kind: 'big' });
-    }
-    if (h.fx > 0) h.fx--;
+function updateHelpers() { updateSupport(); }
+
+// =====================================================================
+// 怪獣戦（空中戦）：プロペラで飛べるなら、空を飛びながら怪獣の上半身と戦う
+// 怪獣は画面の右に立ち、頭（弱点）と胴体を狙う。飛べないときは地上戦（足もと）になる
+// =====================================================================
+const KA = 1.45; // 空中戦での怪獣の拡大率（上半身だけで画面の高さを超える）
+function startKaijuAir() {
+  setPhase('street'); closePanels(); resetInputs(); ensureKaiju();
+  const p = newPlayer(); p.x = 100; p.y = 150;
+  const rk = run.kaiju, first = rk.hp >= rk.maxHp;
+  st = { space: true, kaijuAir: true, mod: SORTIES.space, mats0: { ...run.mats }, p, enemies: [], shots: [], ebul: [], drops: [], t: 0, motherAt: 1e9, mother: null, cleared: false, combo: 0, comboT: 0, finText: 0, camX: 0, helpers: [], hazards: [], support: newSupport(), city: makeAirCity(), burns: [] };
+  st.kaiju = { isKaiju: true, air: true, name: rk.name, hp: rk.hp, maxHp: rk.maxHp, rage: rk.rage, ax: W - 300, ay: first ? 250 : 16, cd: 120, cur: null, t: 0, flash: 0, intro: first ? 1 : 0, paused: false };
+  $('btnAttack').textContent = '撃つ';
+  showToast(first ? rk.name + '（全長' + rk.d.meters + 'm）が現れた！空から迎え撃て！' : rk.name + 'との再戦！', 2600);
+  SE.roar();
+}
+function makeAirCity() { const a = []; for (let x = -10; x < W + 40; x += Math.round(rand(16, 30))) a.push({ x, w: Math.round(rand(14, 26)), h: Math.round(rand(14, 46)), burn: 0 }); return a; }
+// 元の絵の座標 → 画面の座標
+const kaPt = (k, x, y) => ({ x: k.ax + x * KA, y: k.ay + y * KA });
+const kaMouth = (k) => kaPt(k, 20, 56);
+function kaRegions(k) {
+  const h0 = kaPt(k, 14, 20), h1 = kaPt(k, 92, 64), b0 = kaPt(k, 66, 62), b1 = kaPt(k, 152, 200);
+  return { head: { x: h0.x, y: h0.y, w: h1.x - h0.x, h: h1.y - h0.y }, body: { x: b0.x, y: b0.y, w: b1.x - b0.x, h: b1.y - b0.y } };
+}
+const clawBox = (k) => ({ x: k.ax - 110, y: k.ay + 100, w: 200, h: 130 });
+function endAtkAir(k, cd) { k.cur = null; k.weak = false; k.cd = Math.max(30, Math.round(cd * (k.rage ? 0.6 : 1) / Math.min(1.6, diff()))); }
+function updateKaijuAir() {
+  const k = st.kaiju, p = st.p;
+  if (!k || k.hp <= 0 || k.paused || dialog) return;
+  k.t++; if (k.flash) k.flash--;
+  // 登場：画面の下から、ゆっくりせり上がってくる
+  if (k.intro) {
+    k.ay += (16 - k.ay) * 0.022;
+    if (k.t % 28 === 0) { shake = 12; SE.bigHit(); }
+    if (k.ay < 22) { k.intro = 0; k.cur = { id: 'roar', t: 0 }; }
+    return;
   }
+  k.ax = W - 300 + Math.sin(k.t / 70) * 6;
+  if (!k.cur) {
+    if (--k.cd <= 0) {
+      const pool = ['breath', 'spines', 'claw', 'tail', 'breath', 'spines', 'claw'];
+      if (k.t > 600) pool.push('roar');
+      if (k.rage) pool.push('breath', 'spines', 'tail');
+      const id = pick(pool);
+      k.cur = { id, t: 0 };
+      if (id === 'breath') showToast('熱線が来る！狙いの線から逃げろ！', 1100);
+      if (id === 'tail') showToast('下から尻尾！上へ逃げろ！', 1000);
+      if (id === 'claw') showToast('腕が来る！離れろ！', 900);
+    }
+  } else {
+    const a = k.cur; a.t++;
+    if (a.id === 'breath') {
+      // 口に光が集まる（この間、頭は弱点） → 狙った線に沿って熱線。怒ると線が追いかけてくる
+      const CH = k.rage ? 54 : 74, FIRE = 50, m = kaMouth(k);
+      k.weak = a.t < CH;
+      const pc = spaceCenter(p), want = Math.atan2(pc.y - m.y, pc.x - m.x);
+      if (a.t < CH - 14 || a.aim === undefined) a.aim = want;
+      if (a.t === CH) { SE.roar(); shake = 18; }
+      if (a.t >= CH && a.t < CH + FIRE) {
+        if (k.rage) a.aim += Math.max(-0.008, Math.min(0.008, want - a.aim));
+        const dx = Math.cos(a.aim), dy = Math.sin(a.aim), px = pc.x - m.x, py = pc.y - m.y;
+        if (px * dx + py * dy > 0 && Math.abs(px * dy - py * dx) < 20) spaceHurt(3);
+        // 線の先の街が燃える
+        const t = (H - 10 - m.y) / (dy || 0.001); if (t > 0) { const gx = m.x + dx * t; for (const b of st.city) if (!b.burn && Math.abs(b.x + b.w / 2 - gx) < 14) b.burn = 1; }
+      }
+      if (a.t > CH + FIRE + 8) endAtkAir(k, 80);
+    } else if (a.id === 'spines') {
+      // 背びれが光って、光の弾をばらまく
+      if (a.t >= 36 && a.t < 104 && a.t % (k.rage ? 10 : 14) === 0) {
+        // 自分のほうへ扇形に飛んでくる（すき間を抜ける）
+        const o = kaPt(k, 120, 40 + Math.random() * 80), pc = spaceCenter(p), base = Math.atan2(pc.y - o.y, pc.x - o.x) + rand(-0.12, 0.12);
+        const n = k.rage ? 7 : 5;
+        for (let i = 0; i < n; i++) { const ang = base + (i - (n - 1) / 2) * 0.2; st.ebul.push({ x: o.x, y: o.y, vx: Math.cos(ang) * 2.4, vy: Math.sin(ang) * 2.4 }); }
+        SE.tick();
+      }
+      if (a.t > 112) endAtkAir(k, 60);
+    } else if (a.id === 'claw') {
+      // 巨大な腕のなぎ払い（近くにいると当たる）
+      if (a.t === 40) { SE.bigHit(); shake = 12; if (overlapBox(spaceBox(p), clawBox(k))) spaceHurt(2); }
+      if (a.t > 60) endAtkAir(k, 50);
+    } else if (a.id === 'tail') {
+      // 画面の下半分を、尻尾が右から左へなぎ払う
+      if (a.t >= 50 && a.t < 76) { a.sx = W + 40 - (a.t - 50) / 26 * (W + 160); const pb = spaceBox(p); if (pb.y + pb.h > 160 && pb.x + pb.w > a.sx) spaceHurt(2); for (const b of st.city) if (!b.burn && Math.abs(b.x - a.sx) < 20) b.burn = 1; }
+      if (a.t > 84) endAtkAir(k, 60);
+    } else if (a.id === 'roar') {
+      // 咆哮：衝撃で押し戻され、手下のUFOが来る
+      if (a.t === 20) { SE.roar(); shake = 26; p.x = Math.max(70, p.x - 40); spawnSpace('ufo'); spawnSpace('ufo'); if (k.rage) spawnSpace('sniper'); }
+      if (a.t > 70) endAtkAir(k, 50);
+    }
+  }
+  // 体に触れると痛い
+  const pb = spaceBox(p), R = kaRegions(k);
+  if (p.inv === 0 && p.dashT === 0 && (overlapBox(pb, R.head) || overlapBox(pb, R.body))) { spaceHurt(1); p.x -= 24; }
+}
+// 自分の弾が怪獣に当たったか（頭は弱点）
+function kaShotHit(s) {
+  const k = st.kaiju; if (!k || k.hp <= 0 || k.intro || s.life <= 0 || s.hit.has(k)) return false;
+  const R = kaRegions(k), r = s.kind === 'big' || s.big ? 14 : 5;
+  const inBox = (b) => s.x > b.x - r && s.x < b.x + b.w + r && s.y > b.y - r && s.y < b.y + b.h + r;
+  const part = inBox(R.head) ? 'head' : inBox(R.body) ? 'body' : null;
+  if (!part) return false;
+  s.hit.add(k);
+  const dmg = s.dmg * (s.boom ? 1.3 : 1);
+  kaijuAirDamage(dmg, s.x, s.y, part);
+  if (s.boom) { for (let i = 0; i < 20; i++) { const a = Math.random() * 6.3, sp = rand(1, 4); particles.push({ x: s.x, y: s.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 22, col: pick(['y', 'w', 'o']), world: true }); } }
+  if (!s.pierce || s.boom) s.life = 0;
+  return true;
+}
+function kaijuAirDamage(dmg, x, y, part) {
+  const k = st.kaiju; if (!k || k.hp <= 0) return;
+  const mul = part === 'head' ? (k.weak ? 1.8 : 1.25) : 1;
+  k.hp -= dmg * mul; k.flash = 4; st.combo++; st.comboT = 100;
+  SE.hit(); if (part === 'head') shake = Math.max(shake, 3);
+  for (let i = 0; i < 6; i++) particles.push({ x, y, vx: rand(-2, 2), vy: rand(-2, 2), life: 14, col: part === 'head' ? 'y' : 'w', world: true });
+  if (part === 'head' && frame % 8 === 0) floaters.push({ text: k.weak ? '弱点！×2' : '頭！', x, y: y - 14, life: 30, col: 'y' });
+  if (k.hp <= 0) kaijuDefeated(); else checkRage(k);
+}
+// ---------- 描画 ----------
+function renderKaijuAir() {
+  const k = st.kaiju;
+  // 夕焼けの空と、燃える街
+  const bands = ['#3c2c6c', '#6c3c78', '#a84c70', '#d8705c', '#f09c5c', '#f8c070'];
+  bands.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(0, Math.round(i * H / bands.length), W, Math.ceil(H / bands.length)); });
+  for (let i = 0; i < 5; i++) { ctx.fillStyle = 'rgba(40,30,40,.35)'; const sx = (i * 97 + frame * 0.2) % (W + 60) - 30; ctx.beginPath(); ctx.ellipse(sx, 150 - (frame * 0.3 + i * 40) % 140, 26, 14, 0, 0, Math.PI * 2); ctx.fill(); }
+  for (const b of st.city) {
+    ctx.fillStyle = b.burn ? '#3a2a2a' : '#4a4a70'; ctx.fillRect(b.x, H - b.h, b.w, b.h);
+    if (!b.burn) { ctx.fillStyle = P.Y; for (let y = H - b.h + 4; y < H - 4; y += 7) ctx.fillRect(b.x + 3, y, 3, 3); }
+    else { if (b.burn < 400) b.burn++; ctx.fillStyle = frame % 6 < 3 ? P.o : P.y; ctx.fillRect(b.x + 2, H - b.h - 6 + (frame % 4), b.w - 4, 6); }
+  }
+  if (!k) return;
+  const a = k.cur;
+  const glow = (a && a.id === 'breath' && a.t < (k.rage ? 54 : 74)) || (a && a.id === 'spines' && a.t < 100);
+  if (a && a.id === 'claw' && a.t < 40) { const b = clawBox(k); ctx.fillStyle = frame % 6 < 3 ? 'rgba(255,0,0,.3)' : 'rgba(255,255,0,.2)'; ctx.fillRect(b.x, b.y, b.w, b.h); }
+  if (a && a.id === 'tail' && a.t < 50) { ctx.fillStyle = frame % 6 < 3 ? 'rgba(255,0,0,.3)' : 'rgba(255,255,0,.2)'; ctx.fillRect(0, 150, W, H - 150); }
+  if (!(k.hp <= 0 && frame % 4 < 2)) {
+    if (k.flash > 2) ctx.globalAlpha = 0.75; // 当たったときは一瞬だけ薄く（点滅させると巨体が消えて見えるので）
+    ctx.drawImage((glow && frame % 8 < 5 ? kaijuGlow : kaijuSpr).img, Math.round(k.ax), Math.round(k.ay), Math.round(KW * KA), Math.round(KH * KA));
+    ctx.globalAlpha = 1;
+  }
+  // 熱線の狙いと発射
+  if (a && a.id === 'breath') {
+    const CH = k.rage ? 54 : 74, m = kaMouth(k), dx = Math.cos(a.aim || Math.PI), dy = Math.sin(a.aim || 0);
+    if (a.t < CH) {
+      ctx.strokeStyle = frame % 6 < 3 ? 'rgba(255,40,40,.75)' : 'rgba(255,230,0,.55)'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(m.x + dx * 700, m.y + dy * 700); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(160,230,255,.9)'; ctx.beginPath(); ctx.arc(m.x, m.y, 3 + a.t / 8, 0, Math.PI * 2); ctx.fill();
+    } else if (a.t < CH + 50) {
+      for (const [w, col] of [[30, 'rgba(120,220,255,.45)'], [14, 'rgba(255,255,255,.95)']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(m.x + dx * 700, m.y + dy * 700); ctx.stroke(); }
+    }
+  }
+  if (k.weak && frame % 12 < 7) { const m = kaMouth(k); text('弱点！', Math.round(m.x + 20), Math.round(Math.max(14, m.y - 34)), 11, 'y'); }
+}
+function renderKaijuAirFront() {
+  const k = st.kaiju; if (!k) return; const a = k.cur;
+  const [c1, c2] = KAIJU_COLS[run.kaiju.d.col];
+  if (a && a.id === 'claw' && a.t >= 36 && a.t < 50) { // 爪の斬撃
+    const b = clawBox(k), u = (a.t - 36) / 14;
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 5;
+    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(b.x + b.w - u * b.w, b.y + 10 + i * 26); ctx.lineTo(b.x + b.w - u * b.w - 60, b.y + 40 + i * 26); ctx.stroke(); }
+  }
+  if (a && a.id === 'tail' && a.sx !== undefined && a.t < 76) {
+    const x = Math.round(a.sx);
+    ctx.fillStyle = P[c1]; ctx.fillRect(x, 158, W + 200, 60); ctx.fillStyle = P[c2]; ctx.fillRect(x, 200, W + 200, 16);
+    ctx.beginPath(); ctx.fillStyle = P[c1]; ctx.moveTo(x - 30, 186); ctx.lineTo(x, 158); ctx.lineTo(x, 216); ctx.fill();
+    for (let i = 30; i < W + 200; i += 30) { ctx.fillStyle = P.E; ctx.fillRect(x + i, 148, 12, 10); }
+  }
+  if (a && a.id === 'roar' && a.t < 50) { const m = kaMouth(k); ctx.strokeStyle = 'rgba(255,255,255,' + (1 - a.t / 50).toFixed(2) + ')'; ctx.lineWidth = 3; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(m.x, m.y, a.t * 4 + i * 18, 0, Math.PI * 2); ctx.stroke(); } }
+}
+
+// =====================================================================
+// 援護：助けた人が、怪獣戦の途中で何度も駆けつけて、攻撃や支援をしてくれる
+// =====================================================================
+const SUPPORT = {
+  jk:     { name: '魔法少女', atk: 'まじかる☆ビーム！', buff: 'atk', buffName: '攻撃力アップ！' },
+  jiisan: { name: '金持ちじいさん', atk: 'ヘリ部隊、撃てぇーい！', buff: 'heal', buffName: '物資投下（回復）！' },
+  drunk:  { name: 'あのサラリーマン', atk: '名刺手裏剣！', buff: 'barrier', buffName: '名刺バリア！' },
+};
+function newSupport() { return { next: 60 * 10, i: 0, active: [] }; }
+function supportArrive(id, quick) { st.support.active.push({ id, t: quick ? 30 : 0 }); }
+function updateSupport() {
+  const S = st.support; if (!S) return;
+  if (st.buffAtk > 0) st.buffAtk--;
+  if (run.helped.length && st.kaiju && st.kaiju.hp > 0 && !st.kaiju.intro && --S.next <= 0) {
+    const id = run.helped[S.i % run.helped.length]; S.i++;
+    supportArrive(id); S.next = 60 * 20; SE.success(); showToast(SUPPORT[id].name + 'が援護に来た！', 1400);
+  }
+  for (const a of S.active) {
+    a.t++;
+    if (a.t === 60) supportAttack(a);
+    if (a.t === 100) supportBuff(a);
+  }
+  S.active = S.active.filter((a) => a.t < 160);
+}
+function supportPos(a, i) {
+  // 空中戦は左上から飛んできて、地上戦は画面の左から走ってくる
+  const enter = Math.min(1, a.t / 30), leave = a.t > 130 ? (a.t - 130) / 30 : 0;
+  if (st.space) return { x: -40 + 110 * enter - 140 * leave + i * 8, y: 30 + i * 30 + Math.sin(a.t / 10) * 4 };
+  return { x: -30 + 70 * enter - 100 * leave, y: 150 + i * 10 };
+}
+function supportAttack(a) {
+  const k = st.kaiju; if (!k || k.hp <= 0) return;
+  const pw = power() * 4.5;
+  a.fx = 24; SE.bigHit(); shake = 10;
+  floaters.push({ text: SUPPORT[a.id].atk, x: 120, y: 50, life: 70, col: 'y' });
+  if (k.air) { const R = kaRegions(k); kaijuAirDamage(pw, R.head.x + R.head.w / 2, R.head.y + R.head.h / 2, 'head'); a.tx = R.head.x + R.head.w / 2; a.ty = R.head.y + R.head.h / 2; }
+  else { hitEnemy(k, { dmg: pw, face: 1, kind: 'big' }); a.tx = k.x - st.camX; a.ty = k.y - 80; }
+  if (a.id === 'drunk' && k.cur && !k.cur.stunned) { k.cd = Math.max(k.cd, 120); floaters.push({ text: '名刺が目に入った！', x: a.tx - 40, y: a.ty, life: 60, col: 'w' }); }
+}
+function supportBuff(a) {
+  const p = st.p, b = SUPPORT[a.id].buff;
+  if (b === 'atk') st.buffAtk = 60 * 12;
+  else if (b === 'heal') p.hp = Math.min(p.maxHp, p.hp + Math.max(4, Math.round(p.maxHp * 0.3)));
+  else st.barrier = 2;
+  SE.coin(); floaters.push({ text: SUPPORT[a.id].buffName, x: p.x - (st.space ? 0 : st.camX), y: p.y - 80, life: 70, col: 'c' });
+}
+function drawSupport() {
+  const S = st.support; if (!S) return;
+  S.active.forEach((a, i) => {
+    const pos = supportPos(a, i), who = HELP_EVENTS.find((e) => e.id === a.id).who, spr = SPR['p_' + who + '_0'];
+    const x = Math.round(pos.x), y = Math.round(pos.y);
+    if (a.id === 'jiisan' && st.space) { // ヘリに乗って
+      ctx.fillStyle = P.d; ctx.fillRect(x - 6, y + 4, 44, 20); ctx.fillStyle = P.C; ctx.fillRect(x + 22, y + 7, 12, 9); ctx.fillStyle = P.d; ctx.fillRect(x - 26, y + 10, 22, 4);
+      ctx.fillStyle = frame % 4 < 2 ? P.E : P.w; ctx.fillRect(x - 14, y, 64, 2); ctx.fillStyle = P.d; ctx.fillRect(x + 14, y + 1, 3, 4); ctx.fillRect(x, y + 24, 30, 2);
+      ctx.drawImage(spr.flip, x + 22, y + 6, 12, 10);
+    } else if (a.id === 'drunk' && st.space) { // 紙飛行機に乗って
+      ctx.fillStyle = P.w; ctx.beginPath(); ctx.moveTo(x - 10, y + 34); ctx.lineTo(x + 44, y + 40); ctx.lineTo(x - 4, y + 48); ctx.fill();
+      ctx.drawImage(spr.flip, x + 2, y - 8, Math.round(spr.w * 0.36), Math.round(spr.h * 0.36));
+    } else {
+      ctx.drawImage(spr.flip, x, y - (st.space ? 0 : 50), Math.round(spr.w * 0.45), Math.round(spr.h * 0.45));
+      if (a.id === 'jk' && frame % 4 < 2) { ctx.fillStyle = P.y; ctx.fillRect(x + rand(0, 20), y + rand(0, 50) - (st.space ? 0 : 50), 3, 3); }
+    }
+    if (a.t < 60 && a.t > 25) text(SUPPORT[a.id].name, x + 12, y - (st.space ? 6 : 58), 8, 'w');
+    if (a.fx > 0 && a.tx !== undefined) {
+      a.fx--;
+      const sx = x + 20, sy = y + (st.space ? 20 : -20);
+      if (a.id === 'jk') { ctx.strokeStyle = 'rgba(255,120,220,.85)'; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(a.tx, a.ty); ctx.stroke(); ctx.strokeStyle = P.w; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(a.tx, a.ty); ctx.stroke(); }
+      else for (let j = 0; j < 8; j++) { const u = Math.random(); ctx.fillStyle = a.id === 'drunk' ? P.w : P.o; ctx.fillRect(Math.round(sx + (a.tx - sx) * u), Math.round(sy + (a.ty - sy) * u + rand(-10, 10)), a.id === 'drunk' ? 6 : 4, a.id === 'drunk' ? 4 : 4); }
+    }
+  });
+  if (st.barrier > 0) { const p = st.p, px = st.space ? p.x : p.x - st.camX, py = st.space ? p.y - 30 : p.y - 30 - p.z; ctx.strokeStyle = frame % 10 < 5 ? 'rgba(255,255,255,.8)' : 'rgba(160,230,255,.8)'; ctx.lineWidth = 2; ctx.beginPath(); if (st.space) { const c = spaceCenter(p), b = spaceBox(p); ctx.ellipse(c.x, c.y, b.w * 0.7, b.h * 0.8, 0, 0, Math.PI * 2); } else ctx.ellipse(px, py, 30, 40, 0, 0, Math.PI * 2); ctx.stroke(); }
+  if (st.buffAtk > 0) text('攻撃力アップ中', W / 2, H - 10, 8, 'p');
+}
+// 被弾をバリアで防ぐ（防いだらtrue）
+function barrierBlock() {
+  if (!(st.barrier > 0)) return false;
+  st.barrier--; st.p.inv = 40; SE.clank();
+  floaters.push({ text: 'バリア！', x: st.space ? st.p.x : st.p.x - st.camX, y: st.p.y - 70, life: 40, col: 'c' });
+  return true;
 }
 
 // =====================================================================
@@ -2494,17 +2750,7 @@ function renderStreet() {
   for (const q of particles) { ctx.fillStyle = P[q.col]; ctx.fillRect(Math.round(q.x - cam), Math.round(q.y), 3, 3); }
   if (z < 1) ctx.restore();
   if (k && k.hp > 0) drawKaijuMap(k);
-  // 助けに来た人
-  st.helpers.forEach((h, i) => {
-    const who = HELP_EVENTS.find((e) => e.id === h.id).who;
-    const spr = SPR['p_' + who + '_0'];
-    ctx.drawImage(spr.flip, 8 + i * 30, 60, Math.round(spr.w / 2), Math.round(spr.h / 2));
-    if (h.fx > 0 && h.tx !== undefined) {
-      ctx.fillStyle = h.power === 'beam' ? 'rgba(255,120,220,.85)' : h.power === 'cards' ? P.w : P.o;
-      if (h.power === 'beam') ctx.fillRect(30 + i * 30, Math.round(h.ty - 60), Math.round(h.tx - cam - 30), 8);
-      else for (let j = 0; j < 5; j++) ctx.fillRect(Math.round(h.tx - cam + rand(-30, 30)), Math.round(h.ty - rand(20, 80)), 5, 5);
-    }
-  });
+  drawSupport();
   for (const f of floaters) text(f.text, Math.round(Math.min(W - 40, Math.max(40, f.x))), Math.round(f.y), 10, f.col);
   if (st.goT > 0 && frame % 40 < 26) text('GO →', W - 60, 70, 18, 'y');
   if (st.inv) {
@@ -2625,7 +2871,7 @@ function renderHUD() {
   }
   if (phase === 'street' && st) {
     const p = st.p;
-    if (st.space) { drawLife(p); text('Lv' + run.lv + '　素材 ' + Object.values(run.mats).reduce((a, b) => a + b, 0) + '　¥' + run.money, 44, 40, 9, 'y', 'left'); if (st.combo >= 2) text(st.combo + ' HIT', W - 50, 30, 14, 'y'); const wid2 = WEAPON_IDS[p.weapon || 0]; text('具：' + INGR_NAME[wid2], W - 70, 54, 9, 'w', 'center'); if (st.finText > 0) text((p.ps.missile && wid2 === 'chikuwa') ? 'おでんミサイル発射！' : COMBO_NAMES[wid2][2] + '！', W / 2, 52, 15, 'o'); drawChargeHUD(p); return; }
+    if (st.space) { drawLife(p); text('Lv' + run.lv + '　素材 ' + Object.values(run.mats).reduce((a, b) => a + b, 0) + '　¥' + run.money, 44, 40, 9, 'y', 'left'); if (st.combo >= 2) text(st.combo + ' HIT', W - 50, 30, 14, 'y'); const wid2 = WEAPON_IDS[p.weapon || 0]; text('具：' + INGR_NAME[wid2], W - 70, 54, 9, 'w', 'center'); if (st.finText > 0 && !(st.chargeText && st.chargeText.t > 0)) text((p.ps.missile && wid2 === 'chikuwa') ? 'おでんミサイル発射！' : COMBO_NAMES[wid2][2] + '！', W / 2, 52, 15, 'o'); drawChargeHUD(p); return; }
     drawLife(p);
     if (st.shopMode) {
       const r = Math.round(st.rep);
@@ -2638,7 +2884,7 @@ function renderHUD() {
     for (let i = 0; i < 3; i++) { ctx.fillStyle = i < p.step ? P.y : 'rgba(255,255,255,.25)'; ctx.fillRect(W - 76 + i * 14, 42, 10, 4); }
     const wid = WEAPON_IDS[p.weapon || 0];
     text('具：' + INGR_NAME[wid], W - 70, 54, 9, 'w', 'center');
-    if (st.finText > 0) text((p.ps.missile && wid === 'chikuwa') ? 'おでんミサイル発射！' : COMBO_NAMES[wid][2] + '！', W / 2, 52, 15, 'o');
+    if (st.finText > 0 && !(st.chargeText && st.chargeText.t > 0)) text((p.ps.missile && wid === 'chikuwa') ? 'おでんミサイル発射！' : COMBO_NAMES[wid][2] + '！', W / 2, 52, 15, 'o');
     drawChargeHUD(p);
     const k = st.kaiju;
     if (k && k.hp > 0) {
