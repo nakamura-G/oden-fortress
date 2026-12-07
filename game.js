@@ -801,8 +801,8 @@ function updateLob(s) {
     e.flash = 8; hitstop = Math.max(hitstop, 6); shake = 10; SE.success();
     floaters.push({ text: 'もがっ！！', x: e.x - st.camX, y: e.y - 74, life: 70, col: 'o' });
     for (let i = 0; i < 14; i++) particles.push({ x: e.x, y: e.y - 50, vx: rand(-2.5, 2.5), vy: rand(-3, 0), life: 22, col: pick(['w', 'y', 'o']), world: true });
-    if (e.big) { e.hp -= s.dmg / power() * 3; kasuSay(e, pick(['あっつ！あっつい！！', 'んぐっ…！おいしい…じゃなくて！'])); if (e.hp <= 0) kasuFlee(e, true); else { e.state = 'stun'; e.t = 0; } }
-    else { kasuSay(e, pick(['もがもがっ！？', 'あふっ、あっふい！', '…うまい。帰ります', 'はふっ…！'])); kasuFlee(e, true); }
+    if (e.big) { e.hp -= s.dmg / power() * 3; if (e.hp <= 0) kasuFlee(e, true); else { e.state = 'stun'; e.t = 0; kasuSay(e, pick(['あっつ！あっつい！！', 'んぐっ…！おいしい…じゃなくて！'])); } }
+    else { kasuFlee(e, true); kasuSay(e, pick(['もがもがっ！？', 'あふっ、あっふい！', '…うまい。帰ります', 'はふっ…！'])); }
     st.mouthKO = (st.mouthKO || 0) + 1;
     return;
   }
